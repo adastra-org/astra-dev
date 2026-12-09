@@ -1,5 +1,5 @@
 import { Maximize2, SquarePen, X } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type RefObject, type UIEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { orbState } from '@/lib/ask/orb-state'
 import { askStore } from '@/lib/ask/store'
@@ -64,20 +64,24 @@ export function AskPanel() {
   )
 }
 
-function Body({ onNavigate }: { onNavigate: () => void }) {
-  const { turns, viewerRole } = useAsk()
-  const { tr } = useLang()
-  const busy = isTurnBusy(turns)
-  const last = turns.at(-1)
-  const inputRef = useRef<HTMLTextAreaElement>(null)
+/**
+ * Scroll del transcript: al abrir lleva el foco al campo y baja al final; mientras llega texto
+ * sigue el final salvo que la persona haya subido a leer (a menos de 48 px del fondo lo retoma).
+ */
+function useStickScroll(
+  turns: readonly { text: string; status: string }[],
+  inputRef: RefObject<HTMLTextAreaElement | null>,
+) {
   const scrollRef = useRef<HTMLDivElement>(null)
-  // Sigue el final del chat mientras llega texto, salvo que la persona haya subido a leer.
   const stick = useRef(true)
+  const last = turns.at(-1)
 
   useEffect(() => {
     inputRef.current?.focus()
     const el = scrollRef.current
     if (el) el.scrollTop = el.scrollHeight
+    // Solo al montar: el campo se enfoca una vez, al abrir el panel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const tail = `${turns.length}:${last?.text.length ?? 0}:${last?.status ?? ''}`
@@ -86,53 +90,95 @@ function Body({ onNavigate }: { onNavigate: () => void }) {
     if (el && stick.current) el.scrollTop = el.scrollHeight
   }, [tail])
 
+  return {
+    scrollRef,
+    onScroll: (e: UIEvent<HTMLDivElement>) => {
+      const el = e.currentTarget
+      stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
+    },
+    stickToBottom: () => {
+      stick.current = true
+    },
+  }
+}
+
+function PanelHeader({
+  status,
+  hasTurns,
+  onNewChat,
+  onOpenPage,
+  onClose,
+}: {
+  status: Parameters<typeof orbState>[0]
+  hasTurns: boolean
+  onNewChat: () => void
+  onOpenPage: () => void
+  onClose: () => void
+}) {
+  const { tr } = useLang()
   return (
-    <>
-      <header className="flex shrink-0 items-center gap-1 p-2 pl-4">
-        <EtherOrb className="shrink-0" state={orbState(last?.status)} />
-        <h2 className="text-label min-w-0 flex-1 truncate">{tr('ask.name')}</h2>
-        {turns.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              askStore.reset()
-              inputRef.current?.focus()
-            }}
-            aria-label={tr('ask.newChat')}
-            title={tr('ask.newChat')}
-            className="text-ink-muted hover:bg-surface-overlay hover:text-ink grid size-11 shrink-0 place-items-center rounded-md"
-          >
-            <SquarePen className="size-5" aria-hidden="true" />
-          </button>
-        )}
-        <Link
-          to="/ask"
-          onClick={() => {
-            onNavigate()
-            askStore.close()
-          }}
-          aria-label={tr('ask.page.open')}
-          title={tr('ask.page.open')}
-          className="text-ink-muted hover:bg-surface-overlay hover:text-ink grid size-11 shrink-0 place-items-center rounded-md"
-        >
-          <Maximize2 className="size-5" aria-hidden="true" />
-        </Link>
+    <header className="flex shrink-0 items-center gap-1 p-2 pl-4">
+      <EtherOrb className="shrink-0" state={orbState(status)} />
+      <h2 className="text-label min-w-0 flex-1 truncate">{tr('ask.name')}</h2>
+      {hasTurns && (
         <button
           type="button"
-          onClick={() => askStore.close()}
-          aria-label={tr('ask.close')}
+          onClick={onNewChat}
+          aria-label={tr('ask.newChat')}
+          title={tr('ask.newChat')}
           className="text-ink-muted hover:bg-surface-overlay hover:text-ink grid size-11 shrink-0 place-items-center rounded-md"
         >
-          <X className="size-5" aria-hidden="true" />
+          <SquarePen className="size-5" aria-hidden="true" />
         </button>
-      </header>
+      )}
+      <Link
+        to="/ask"
+        onClick={onOpenPage}
+        aria-label={tr('ask.page.open')}
+        title={tr('ask.page.open')}
+        className="text-ink-muted hover:bg-surface-overlay hover:text-ink grid size-11 shrink-0 place-items-center rounded-md"
+      >
+        <Maximize2 className="size-5" aria-hidden="true" />
+      </Link>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label={tr('ask.close')}
+        className="text-ink-muted hover:bg-surface-overlay hover:text-ink grid size-11 shrink-0 place-items-center rounded-md"
+      >
+        <X className="size-5" aria-hidden="true" />
+      </button>
+    </header>
+  )
+}
+
+function Body({ onNavigate }: { onNavigate: () => void }) {
+  const { turns, viewerRole } = useAsk()
+  const { tr } = useLang()
+  const busy = isTurnBusy(turns)
+  const last = turns.at(-1)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const { scrollRef, onScroll, stickToBottom } = useStickScroll(turns, inputRef)
+
+  return (
+    <>
+      <PanelHeader
+        status={last?.status}
+        hasTurns={turns.length > 0}
+        onNewChat={() => {
+          askStore.reset()
+          inputRef.current?.focus()
+        }}
+        onOpenPage={() => {
+          onNavigate()
+          askStore.close()
+        }}
+        onClose={() => askStore.close()}
+      />
 
       <div
         ref={scrollRef}
-        onScroll={(e) => {
-          const el = e.currentTarget
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
-        }}
+        onScroll={onScroll}
         className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
         aria-busy={busy}
       >
@@ -152,12 +198,7 @@ function Body({ onNavigate }: { onNavigate: () => void }) {
       </p>
 
       <div className="shrink-0 p-3">
-        <Composer
-          inputRef={inputRef}
-          onSubmit={() => {
-            stick.current = true
-          }}
-        />
+        <Composer inputRef={inputRef} onSubmit={stickToBottom} />
       </div>
     </>
   )

@@ -276,7 +276,34 @@ export function TurnView({
   return (
     <>
       <UserMessage turn={turn} locked={locked} onNavigate={navigate} />
+      <TurnAnswer
+        turn={turn}
+        isLast={isLast}
+        settled={settled}
+        errorView={errorView}
+        onNavigate={navigate}
+      />
+      <SourcesSection sources={shown} onNavigate={navigate} />
+    </>
+  )
+}
 
+/** La respuesta del modelo y sus avisos: buscando, texto, rechazo, error, notas y velocidad. */
+function TurnAnswer({
+  turn,
+  isLast,
+  settled,
+  errorView,
+  onNavigate,
+}: {
+  turn: Turn
+  isLast: boolean
+  settled: boolean
+  errorView: ErrorView | null
+  onNavigate: () => void
+}) {
+  return (
+    <>
       {turn.status === 'waiting' && !turn.steps.length && <Searching />}
 
       <Activity turn={turn} />
@@ -285,11 +312,11 @@ export function TurnView({
         <AnswerBody
           text={turn.text}
           sources={turn.sources}
-          onNavigate={navigate}
+          onNavigate={onNavigate}
         />
       )}
 
-      {turn.refused && settled && <RefusedNote onNavigate={navigate} />}
+      {turn.refused && settled && <RefusedNote onNavigate={onNavigate} />}
 
       {errorView && (
         <ErrorNotice turnId={turn.id} view={errorView} canRetry={isLast} />
@@ -297,21 +324,32 @@ export function TurnView({
 
       {settled && turn.status !== 'error' && <Notes turn={turn} />}
       {settled && turn.status === 'done' && <Speed turn={turn} />}
-
-      {shown.length > 0 && (
-        <section
-          aria-label={tr('ask.sourcesCited')}
-          className="flex flex-col gap-1"
-        >
-          <h3 className="text-eyebrow px-3">{tr('ask.sources')}</h3>
-          <ul className="flex flex-col">
-            {shown.map((s) => (
-              <SourceRow key={s.n} source={s} onNavigate={navigate} />
-            ))}
-          </ul>
-        </section>
-      )}
     </>
+  )
+}
+
+/** Fuentes citadas bajo la respuesta. Sin citas (o con un rechazo) no hay sección. */
+function SourcesSection({
+  sources,
+  onNavigate,
+}: {
+  sources: readonly AskSource[]
+  onNavigate: () => void
+}) {
+  const { tr } = useLang()
+  if (sources.length === 0) return null
+  return (
+    <section
+      aria-label={tr('ask.sourcesCited')}
+      className="flex flex-col gap-1"
+    >
+      <h3 className="text-eyebrow px-3">{tr('ask.sources')}</h3>
+      <ul className="flex flex-col">
+        {sources.map((s) => (
+          <SourceRow key={s.n} source={s} onNavigate={onNavigate} />
+        ))}
+      </ul>
+    </section>
   )
 }
 

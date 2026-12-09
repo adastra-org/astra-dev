@@ -35,6 +35,53 @@ describe('CodeBlock en ES y EN', () => {
     expect(html('en', false)).toContain('Copy')
   })
 
+  test('editable: el código es un textarea con etiqueta propia', () => {
+    const out = renderToString(
+      <LangContext.Provider value={value('es')}>
+        <CodeBlock code="print(1)" lang="lua" editable />
+      </LangContext.Provider>,
+    )
+    expect(out).toContain('<textarea')
+    expect(out).toContain('aria-label="Editor de código Lua"')
+    expect(out).toContain('print(1)')
+  })
+
+  test('con html resaltado lo muestra tal cual; sin él, el texto plano', () => {
+    const highlighted = renderToString(
+      <LangContext.Provider value={value('en')}>
+        <CodeBlock
+          code="print(1)"
+          lang="lua"
+          html='<span class="tok">print</span>(1)'
+        />
+      </LangContext.Provider>,
+    )
+    expect(highlighted).toContain('class="tok"')
+    const plain = renderToString(
+      <LangContext.Provider value={value('en')}>
+        <CodeBlock code="print(1)" />
+      </LangContext.Provider>,
+    )
+    expect(plain).toContain('print(1)')
+    // Sin `lang`, la etiqueta es la palabra traducida.
+    expect(plain).toContain('text')
+  })
+
+  test('bare quita el borde propio del bloque', () => {
+    const bare = renderToString(
+      <LangContext.Provider value={value('en')}>
+        <CodeBlock code="print(1)" bare />
+      </LangContext.Provider>,
+    )
+    expect(bare).not.toContain('border-border border')
+    const framed = renderToString(
+      <LangContext.Provider value={value('en')}>
+        <CodeBlock code="print(1)" />
+      </LangContext.Provider>,
+    )
+    expect(framed).toContain('border-border border')
+  })
+
   test('los avisos del lint llevan código y nombre para traducir', () => {
     const d = lintLua('local x = 1\nos.exit()')
     const unused = d.find((x) => x.code === 'unusedLocal')

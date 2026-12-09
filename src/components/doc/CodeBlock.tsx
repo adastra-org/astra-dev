@@ -53,27 +53,92 @@ export function CodeBlock({
   bare = false,
 }: Props) {
   const { tr } = useLang()
-  const [copied, setCopied] = useState(false)
   const [edited, setEdited] = useState<string | null>(null)
-  const [running, setRunning] = useState(false)
-  const [lines, setLines] = useState<string[]>([])
-  const [result, setResult] = useState<RunResult | null>(null)
-  const [diagnostics, setDiagnostics] = useState<Diagnostic[] | null>(null)
-  const [toolBusy, setToolBusy] = useState<ToolBusy>(null)
-  const [toolError, setToolError] = useState<string | null>(null)
-  const alive = useRef(true)
-  const cancelRun = useRef<(() => void) | null>(null)
   const text = edited ?? code
+  const { copied, copy } = useCopied(text)
+  const {
+    running,
+    lines,
+    result,
+    diagnostics,
+    toolBusy,
+    toolError,
+    run,
+    stop,
+    review,
+    format,
+  } = useLuaActions(text, tr, setEdited)
 
-  // Al desmontar (navegación): se mata el worker y no se escribe estado.
-  useEffect(() => {
-    alive.current = true
-    return () => {
-      alive.current = false
-      cancelRun.current?.()
-    }
-  }, [])
+  const output =
+    result !== null || lines.length > 0
+      ? { result, lines }
+      : running
+        ? { result: null, lines }
+        : null
 
+  return (
+    <figure
+      className={[
+        'code-fig bg-surface-sunken max-w-3xl min-w-0 overflow-hidden rounded-md',
+        bare ? '' : 'border-border border',
+      ].join(' ')}
+    >
+      <CodeToolbar
+        lang={lang}
+        runnable={runnable}
+        running={running}
+        toolBusy={toolBusy}
+        copied={copied}
+        onRun={run}
+        onStop={stop}
+        onReview={review}
+        onFormat={format}
+        onCopy={copy}
+      />
+      <CodeBody
+        text={text}
+        html={edited === null ? html : undefined}
+        editable={editable}
+        onEdit={setEdited}
+      />
+      {output && (
+        <OutputRegion
+          result={output.result}
+          lines={output.lines}
+          running={running}
+        />
+      )}
+      {diagnostics !== null && <Diagnostics list={diagnostics} />}
+      {toolError !== null && <ToolError message={toolError} />}
+      <span className="sr-only" role="status">
+        {copied ? tr('code.copiedStatus') : ''}
+      </span>
+    </figure>
+  )
+}
+
+type Tr = ReturnType<typeof useLang>['tr']
+
+/** Un fallo al correr: el mensaje del error, o "no cargó el sandbox" si no es un `Error`. */
+function crashResult(e: unknown, tr: Tr): RunResult {
+  const isError = e instanceof Error
+  return {
+    status: 'crash',
+    message: isError ? e.message : tr('code.crash.load'),
+    ...(isError ? {} : { reason: 'load' as const }),
+    ms: 0,
+    lines: [],
+  }
+}
+
+const loadFailure = (tr: Tr) => ({
+  ok: false as const,
+  message: tr('code.crash.load'),
+})
+
+/** Copiar el texto vigente al portapapeles, con el visto bueno temporal del botón. */
+function useCopied(text: string) {
+  const [copied, setCopied] = useState(false)
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text)
@@ -83,6 +148,36 @@ export function CodeBlock({
       // Sin permiso de portapapeles: el texto sigue seleccionable.
     }
   }
+  return { copied, copy }
+}
+
+/**
+ * Ejecutar, revisar y formatear el bloque. `onFormatted` reemplaza el texto (el `edited` del
+ * componente); el resto del estado vive acá. Al desmontar se mata el worker y no se escribe
+ * estado: cada intento devuelve su resultado y el llamador limpia solo si sigue montado.
+ */
+function useLuaActions(
+  text: string,
+  tr: Tr,
+  onFormatted: (code: string) => void,
+) {
+  const [running, setRunning] = useState(false)
+  const [lines, setLines] = useState<string[]>([])
+  const [result, setResult] = useState<RunResult | null>(null)
+  const [diagnostics, setDiagnostics] = useState<Diagnostic[] | null>(null)
+  const [toolBusy, setToolBusy] = useState<ToolBusy>(null)
+  const [toolError, setToolError] = useState<string | null>(null)
+  const alive = useRef(true)
+  const cancelRun = useRef<(() => void) | null>(null)
+
+  // Al desmontar (navegación): se mata el worker y no se escribe estado.
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+      cancelRun.current?.()
+    }
+  }, [])
 
   // Sin `finally`: el compilador de React no lo soporta. Cada intento devuelve su resultado y el
   // llamador limpia el estado después, solo si el componente sigue montado.
@@ -155,7 +250,7 @@ export function CodeBlock({
     if (!r.ok) {
       setToolError(r.message)
     } else if (r.value.formatted) {
-      setEdited(r.value.code)
+      onFormatted(r.value.code)
       setDiagnostics(null)
     } else {
       setDiagnostics([r.value.diagnostic])
@@ -163,80 +258,32 @@ export function CodeBlock({
     setToolBusy(null)
   }
 
-  const output =
-    result !== null || lines.length > 0
-      ? { result, lines }
-      : running
-        ? { result: null, lines }
-        : null
-
-  return (
-    <figure
-      className={[
-        'code-fig bg-surface-sunken max-w-3xl min-w-0 overflow-hidden rounded-md',
-        bare ? '' : 'border-border border',
-      ].join(' ')}
-    >
-      <CodeToolbar
-        lang={lang}
-        runnable={runnable}
-        running={running}
-        toolBusy={toolBusy}
-        copied={copied}
-        onRun={run}
-        onStop={stop}
-        onReview={review}
-        onFormat={format}
-        onCopy={copy}
-      />
-      <CodeBody
-        text={text}
-        html={edited === null ? html : undefined}
-        editable={editable}
-        onEdit={setEdited}
-      />
-      {output && (
-        <OutputRegion
-          result={output.result}
-          lines={output.lines}
-          running={running}
-        />
-      )}
-      {diagnostics !== null && <Diagnostics list={diagnostics} />}
-      {toolError !== null && (
-        <p
-          role="alert"
-          className="border-border text-body-sm text-warning flex items-start gap-2 border-t px-4 py-3"
-        >
-          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          {toolError}
-        </p>
-      )}
-      <span className="sr-only" role="status">
-        {copied ? tr('code.copiedStatus') : ''}
-      </span>
-    </figure>
-  )
-}
-
-type Tr = ReturnType<typeof useLang>['tr']
-
-/** Un fallo al correr: el mensaje del error, o "no cargó el sandbox" si no es un `Error`. */
-function crashResult(e: unknown, tr: Tr): RunResult {
-  const isError = e instanceof Error
   return {
-    status: 'crash',
-    message: isError ? e.message : tr('code.crash.load'),
-    ...(isError ? {} : { reason: 'load' as const }),
-    ms: 0,
-    lines: [],
+    running,
+    lines,
+    result,
+    diagnostics,
+    toolBusy,
+    toolError,
+    run,
+    stop,
+    review,
+    format,
   }
 }
 
-const loadFailure = (tr: Tr) => ({
-  ok: false as const,
-  message: tr('code.crash.load'),
-})
+/** El fallo al cargar una herramienta (lint o formato), bajo el código. */
+function ToolError({ message }: { message: string }) {
+  return (
+    <p
+      role="alert"
+      className="border-border text-body-sm text-warning flex items-start gap-2 border-t px-4 py-3"
+    >
+      <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      {message}
+    </p>
+  )
+}
 
 function CodeToolbar({
   lang,

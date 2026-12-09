@@ -106,6 +106,59 @@ describe('TurnView', () => {
     )
     expect(html).not.toContain('tokens por segundo')
   })
+
+  test('las fuentes citadas se listan bajo la respuesta, con enlace', () => {
+    const html = wrap(
+      <TurnView
+        turn={done({ sources: [SRC], cited: [1] })}
+        isLast
+        locked={false}
+      />,
+    )
+    expect(html).toContain('aria-label="Fuentes citadas"')
+    expect(html).toContain('Seguridad del servidor')
+    expect(html).toContain('href="/docs/developers/server-security"')
+  })
+
+  test('sin citas no hay sección de fuentes', () => {
+    const html = wrap(
+      <TurnView
+        turn={done({ sources: [SRC], cited: [] })}
+        isLast
+        locked={false}
+      />,
+    )
+    expect(html).not.toContain('aria-label="Fuentes citadas"')
+  })
+
+  test('un rechazo no lista fuentes y ofrece explorar los documentos', () => {
+    const html = wrap(
+      <TurnView
+        turn={done({ refused: true, sources: [SRC], cited: [1] })}
+        isLast
+        locked={false}
+      />,
+    )
+    expect(html).toContain('explora los documentos')
+    expect(html).not.toContain('aria-label="Fuentes citadas"')
+  })
+
+  test('el error del último turno ofrece reintentar; el de uno viejo, no', () => {
+    const err = done({ status: 'error', error: { code: 'rate_limited' } })
+    const last = wrap(<TurnView turn={err} isLast locked={false} />)
+    expect(last).toContain('role="alert"')
+    expect(last).toContain('Reintentar')
+    const old = wrap(<TurnView turn={err} isLast={false} locked={false} />)
+    expect(old).toContain('role="alert"')
+    expect(old).not.toContain('Reintentar')
+  })
+
+  test('los avisos de una respuesta terminada se muestran en una línea', () => {
+    const html = wrap(
+      <TurnView turn={done({ truncated: true })} isLast locked={false} />,
+    )
+    expect(html).toContain('La respuesta se cortó por longitud.')
+  })
 })
 
 describe('Transcript', () => {

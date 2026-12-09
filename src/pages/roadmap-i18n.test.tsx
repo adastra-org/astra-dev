@@ -35,6 +35,15 @@ describe('roadmap en ES y EN', () => {
     for (const out of [es, en]) expect(out).not.toMatch(/\brm\.[a-zA-Z.]+/)
   })
 
+  test('sin datos: las cuatro secciones y el estado de carga, sin errores', () => {
+    const out = html('es')
+    for (const id of ['estado', 'checklist', 'evolucion', 'complejidad'])
+      expect(out).toContain(`id="${id}"`)
+    expect(out).toContain('Cargando el plan…')
+    expect(out).toContain('Cargando la evolución…')
+    expect(out).not.toContain('role="alert"')
+  })
+
   test('los errores se traducen y conservan el tiempo de espera', () => {
     const en = (key: MessageKey, vars?: Record<string, string | number>) =>
       t('en', key, vars)
