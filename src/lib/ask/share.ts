@@ -101,6 +101,18 @@ export function shareableTurns(turns: readonly Turn[]): Turn[] {
   )
 }
 
+/** Ids de los turnos que se marcan al abrir: los últimos `max` compartibles. */
+export function defaultSelection(
+  turns: readonly Turn[],
+  max: number,
+): Set<number> {
+  return new Set(
+    shareableTurns(turns)
+      .slice(-Math.max(1, max))
+      .map((t) => t.id),
+  )
+}
+
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /**

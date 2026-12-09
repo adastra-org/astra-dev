@@ -5,12 +5,16 @@ import type { ReactNode } from 'react'
 import { renderToString } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { describeError } from '@/lib/ask/errors'
-import type { ShareConfig, SharedChat } from '@/lib/ask/share'
+import {
+  defaultSelection,
+  type ShareConfig,
+  type SharedChat,
+} from '@/lib/ask/share'
 import { emptyTurn, type Turn } from '@/lib/ask/store'
 import { MESSAGES, t, type UiLang } from '@/lib/i18n'
 import { SharedChatView, SharedError } from '@/pages/SharedChat'
 import { LangContext, type LangValue } from '@/lib/use-lang'
-import { defaultSelection, ShareDialog } from './ShareDialog'
+import { ShareDialog } from './ShareDialog'
 
 const value = (lang: UiLang): LangValue => ({
   lang,

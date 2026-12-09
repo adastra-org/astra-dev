@@ -291,6 +291,45 @@ describe('resolveMentions', () => {
       ).rejects.toMatchObject({ code: 'not_found' })
   })
 
+  test('issues resolve concurrently and blocks keep mention order (#72)', async () => {
+    let inflight = 0
+    let max = 0
+    const delays: Record<number, number> = { 3: 30, 1: 0 }
+    const project = {
+      authorize: () => {},
+      issue: async (n: number) => {
+        inflight++
+        max = Math.max(max, inflight)
+        await new Promise((r) => setTimeout(r, delays[n] ?? 0))
+        inflight--
+        return {
+          number: n,
+          title: `t${n}`,
+          state: 'open' as const,
+          labels: [] as string[],
+          body: `b${n}`,
+          isPull: false,
+        }
+      },
+    }
+    const r = await resolveMentions(
+      parseMentions([
+        { kind: 'issue', number: 3 },
+        session({ title: 'S' }),
+        { kind: 'issue', number: 1 },
+      ]),
+      {
+        viewer: viewer('staff') as never,
+        policy,
+        project: project as never,
+      },
+    )
+    // Both reads were in flight at once even though #3 finishes last...
+    expect(max).toBe(2)
+    // ...and the blocks still come out in mention order.
+    expect(r.blocks.map((b) => b.ref)).toEqual(['#3', 'S', '#1'])
+  })
+
   test('the staff gate counts against the viewer rate limit, the owner is exempt', async () => {
     const g = fakeGithub()
     const svc = new ProjectService({

@@ -7,7 +7,7 @@
 // Only a count is ever logged; the cache is off when there are mentions.
 import { AppError } from '../errors.ts'
 import type { Policy } from '../policy.ts'
-import type { ProjectService } from '../project/service.ts'
+import type { IssueDetail, ProjectService } from '../project/service.ts'
 import type { Viewer } from '../viewer.ts'
 import { cleanText, type PromptMention } from './prompt.ts'
 
@@ -114,6 +114,7 @@ export async function resolveMentions(
   const natives: string[] = []
   const blocks: PromptMention[] = []
   const issues = mentions.filter((m) => m.kind === 'issue')
+  const byNumber = new Map<number, IssueDetail>()
   if (issues.length) {
     // 401/403 before anything else: a non-staff viewer learns nothing about the repo.
     if (!deps.project)
@@ -122,15 +123,30 @@ export async function resolveMentions(
         'GitHub data is not available right now.',
       )
     deps.project.authorize(deps.viewer, deps.policy)
+    // Concurrent reads (at most MENTIONS_MAX_ITEMS, already capped by the parser). allSettled
+    // plus the in-order check below keeps the old failure semantics: the first missing issue
+    // or PR in mention order is the `not_found` that surfaces.
+    const settled = await Promise.allSettled(
+      issues.map((m) => deps.project!.issue(m.number)),
+    )
+    for (let i = 0; i < issues.length; i++) {
+      const s = settled[i]!
+      if (s.status === 'rejected') throw s.reason
+      const issue = s.value
+      if (!issue || issue.isPull)
+        throw new AppError(
+          'not_found',
+          `Issue #${issues[i]!.number} does not exist.`,
+        )
+      byNumber.set(issue.number, issue)
+    }
   }
   for (const m of mentions) {
     if (m.kind === 'native') natives.push(m.slug)
     else if (m.kind === 'session')
       blocks.push({ kind: 'session', ref: m.title, text: m.text })
     else {
-      const issue = await deps.project!.issue(m.number)
-      if (!issue || issue.isPull)
-        throw new AppError('not_found', `Issue #${m.number} does not exist.`)
+      const issue = byNumber.get(m.number)!
       const head = `#${issue.number} [${issue.state}] ${issue.title}`
       const labels = issue.labels.length
         ? `\nEtiquetas: ${issue.labels.join(', ')}`

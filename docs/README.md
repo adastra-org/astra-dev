@@ -28,6 +28,7 @@ Fuente de la idea: nota `astra_dev.md` (2026-11-09).
 - [mapas/README.md](mapas/README.md) — auditoría de MLOs del servidor (2026-11-16): portales sin flag, rooms, timecycles sin resolver, duplicados y carga de YMAPs por zona.
 - [fixes-2026-11-16-v0.19.3/README.md](fixes-2026-11-16-v0.19.3/README.md) — correcciones de mapas por MLO, con su estado.
 - [deploy/README.md](deploy/README.md) — pasos manuales en el VPS (DNS, cert, nginx, env) y operación del deploy blue/green. Arquitectura: [../ARCHITECTURE.md](../ARCHITECTURE.md).
+- Herramientas del servidor documentadas en el sitio (`content/docs/`, issue #48): [UI para NUI con astra-kit](../content/docs/ui-con-astra-kit.md) (`@adastrarp/tokens`, `@adastrarp/nui`, `@adastrarp/ui`, Glass en CEF y reglas de rendimiento), [Ticking por hexágonos](../content/docs/ticking-por-hexagonos.md) (`@adastrarp/hex` y `TickScheduler`), [astra-lint](../content/docs/astra-lint.md) (reglas, baseline, StyLua CfxLua y LuaLS) y [astra_debug](../content/docs/astra-debug.md) (inspector en juego y flujo a AstraMapper para wireframe y LODs).
 
 ## Qué resuelve
 

@@ -1,6 +1,6 @@
 // Phase 4b: vectors computed off the VPS (PC / Cloudflare) and shipped as index.json + index.vec.
 import { describe, expect, test } from 'bun:test'
-import { EmbedderClient } from '@wefaber/embed'
+import { EmbedderClient, normalize } from '@wefaber/embed'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,6 +9,7 @@ import { loadConfig } from '../src/config.ts'
 import { ConfigError } from '../src/errors.ts'
 import { buildIndex, embedKey, reusableFrom } from '../src/index/build.ts'
 import { compareEmbedders, sampleEvenly } from '../src/index/compat.ts'
+import { documentPrompt } from '../src/index/prompts.ts'
 import { loadIndex, vectorsFileFor, writeIndex } from '../src/index/store.ts'
 import { DIMS, DOCS, chunks, fakeEmbedder, fakeVector } from './helpers.ts'
 
@@ -73,6 +74,51 @@ describe('index files on disk', () => {
       expect((await loadIndex(path)).semantic).toBe(false)
     } finally {
       await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('embedding batches (#14)', () => {
+  test('bounded concurrency, vectors land in batch order', async () => {
+    let inflight = 0
+    let max = 0
+    let call = 0
+    const slow = new EmbedderClient({
+      fetch: (async (_u: unknown, init?: { body?: unknown }) => {
+        const my = call++
+        inflight++
+        max = Math.max(max, inflight)
+        // Earlier batches finish later, so completion order != input order.
+        await new Promise((r) => setTimeout(r, (6 - my) * 5))
+        inflight--
+        const { input } = JSON.parse(String(init?.body)) as {
+          input: string[]
+        }
+        return Response.json({
+          data: input.map((t, index) => ({
+            index,
+            embedding: fakeVector(t),
+          })),
+        })
+      }) as unknown as typeof fetch,
+    })
+    const infos: string[] = []
+    const i = await buildIndex(DOCS, {
+      embedder: slow,
+      dims: DIMS,
+      batchSize: 2,
+      embedConcurrency: 2,
+      onInfo: (m) => infos.push(m),
+    })
+    expect(i.semantic).toBe(true)
+    expect(max).toBe(2)
+    expect(infos.at(-1)).toMatch(/embedded \d+\/\d+$/)
+    for (const c of i.chunks) {
+      const want = normalize(
+        fakeVector(documentPrompt(c.title, c.heading, c.text)),
+      )
+      expect(c.vector).toHaveLength(DIMS)
+      expect(Math.abs(c.vector![0]! - want[0]!)).toBeLessThan(1e-6)
     }
   })
 })

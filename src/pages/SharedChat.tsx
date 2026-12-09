@@ -11,13 +11,14 @@ import {
   type SharedChat as SharedChatData,
 } from '@/lib/ask/share'
 import { AskError } from '@/lib/ask/types'
+import { contentKeys } from '@/lib/keys'
 import { useTitle } from '@/lib/title'
 import { useLang } from '@/lib/use-lang'
 
-type State =
-  | { kind: 'loading' }
-  | { kind: 'error'; view: ErrorView }
-  | { kind: 'ready'; chat: SharedChatData }
+/** Resultado ya resuelto, guardado junto al token que lo pidió: si no coinciden, es "cargando". */
+type Settled =
+  | { token: string; kind: 'error'; view: ErrorView }
+  | { token: string; kind: 'ready'; chat: SharedChatData }
 
 /** Una charla compartida no se indexa ni manda el enlace (el token va en la ruta) como referer. */
 function useNoIndex() {
@@ -46,16 +47,16 @@ export default function SharedChat() {
   const { token = '' } = useParams()
   useTitle(tr('share.view.title'))
   useNoIndex()
-  const [state, setState] = useState<State>({ kind: 'loading' })
+  const [settledState, setSettled] = useState<Settled | null>(null)
 
   useEffect(() => {
     const ctl = new AbortController()
-    setState({ kind: 'loading' })
     readSharedChat(token, { signal: ctl.signal })
-      .then((chat) => setState({ kind: 'ready', chat }))
+      .then((chat) => setSettled({ token, kind: 'ready', chat }))
       .catch((e: unknown) => {
         if ((e as Error).name === 'AbortError') return
-        setState({
+        setSettled({
+          token,
           kind: 'error',
           view: describeAskError(
             e instanceof AskError ? e : new AskError('internal', String(e)),
@@ -67,6 +68,11 @@ export default function SharedChat() {
     // `tr` cambia con el idioma; recargar el enlace por eso gastaría una lectura de más.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
+
+  // Sin token que coincida no hay nada resuelto para mostrar: "cargando" se deriva, sin
+  // setState síncrono en el efecto (mismo patrón que `useRemote`).
+  const state =
+    settledState?.token === token ? settledState : { kind: 'loading' as const }
 
   return (
     <div className="flex flex-col gap-6">
@@ -127,6 +133,8 @@ export function SharedChatView({ chat }: { chat: SharedChatData }) {
     month: 'short',
     year: 'numeric',
   })
+  // Los turnos compartidos no traen `id`: clave derivada del contenido (pregunta + respuesta).
+  const turnKeys = contentKeys(chat.turns, (t) => `${t.question}\n${t.text}`)
   return (
     <>
       <p
@@ -151,7 +159,7 @@ export function SharedChatView({ chat }: { chat: SharedChatData }) {
         {chat.turns.map((t, i) => {
           const sources = t.sources.map(toAskSource)
           return (
-            <article key={i} className="flex flex-col gap-3">
+            <article key={turnKeys[i]} className="flex flex-col gap-3">
               <p className="bg-surface-overlay text-body text-ink max-w-[85%] self-end rounded-lg px-4 py-2 break-words">
                 <span className="sr-only">{tr('share.view.question')}: </span>
                 {t.question}

@@ -13,6 +13,7 @@ import type {
   PlanMilestone,
   PlanState,
 } from '@/lib/project/types'
+import { contentKeys } from '@/lib/keys'
 import { useLang } from '@/lib/use-lang'
 import { EmptyNote, Meter } from './parts'
 
@@ -55,6 +56,10 @@ function PlanCard({
 }) {
   const { tr } = useLang()
   const complete = milestone.total > 0 && milestone.done === milestone.total
+  const groupKeys = contentKeys(milestone.groups, (g) => g.label ?? '')
+  const itemKeys = milestone.groups.map((g) =>
+    contentKeys(g.items, (it) => `${it.state}:${it.text}`),
+  )
   return (
     <details
       open={defaultOpen}
@@ -100,11 +105,11 @@ function PlanCard({
           </a>
         )}
         {milestone.groups.map((g, i) => (
-          <div key={i} className="flex flex-col gap-2">
+          <div key={groupKeys[i]} className="flex flex-col gap-2">
             {g.label && <p className="text-ink-muted">{g.label}</p>}
             <ul className="flex flex-col gap-2">
               {g.items.map((it, j) => (
-                <li key={j} className="flex gap-2">
+                <li key={itemKeys[i]![j]} className="flex gap-2">
                   <StateIcon state={it.state} />
                   <span className="text-ink [text-wrap:pretty]">{it.text}</span>
                 </li>
@@ -128,6 +133,7 @@ const EXTERNAL_NOTE: Record<
 
 function External({ data }: { data: ExternalChecklist }) {
   const { tr } = useLang()
+  const groupKeys = contentKeys(data.groups, (g) => g.title ?? '')
   return (
     <section aria-labelledby="mychecklist" className="flex flex-col gap-3">
       <h3 id="mychecklist" className="text-h4">
@@ -141,7 +147,7 @@ function External({ data }: { data: ExternalChecklist }) {
             {tr('rm.ext.open', { open: data.open, total: data.total })}
           </p>
           {data.groups.map((g, i) => (
-            <div key={i} className="flex flex-col gap-2">
+            <div key={groupKeys[i]} className="flex flex-col gap-2">
               {g.title && <h4 className="text-label">{g.title}</h4>}
               <ul className="text-body-sm flex flex-col gap-2">
                 {g.items.map((it) => (

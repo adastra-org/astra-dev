@@ -37,6 +37,8 @@ export interface BuildOptions {
   reuse?: ReusableVectors | null
   /** Texts per embedder request. */
   batchSize?: number
+  /** Batches in flight at once (default 3). The embedder is rate-sensitive; keep this small. */
+  embedConcurrency?: number
   now?: () => Date
   onWarn?: (message: string) => void
   onInfo?: (message: string) => void
@@ -140,18 +142,31 @@ export async function buildIndex(
   let model = reuse?.model ?? null
   if (pending.size) {
     if (!opts.embedder) return keywordOnly('no embedder configured')
+    const embedder = opts.embedder
     const keyList = [...pending.keys()]
     const texts = [...pending.values()]
     const batch = opts.batchSize ?? 32
-    const out: number[][] = []
+    const concurrency = Math.max(1, Math.floor(opts.embedConcurrency ?? 3) || 1)
+    const starts: number[] = []
+    for (let i = 0; i < texts.length; i += batch) starts.push(i)
+    // Preallocated by batch offset: completion order never changes vector order.
+    const out: number[][] = new Array(texts.length)
+    let done = 0
     try {
-      for (let i = 0; i < texts.length; i += batch) {
-        out.push(
-          ...(await opts.embedder.embedMany(texts.slice(i, i + batch), {
-            batchSize: batch,
-          })),
+      for (let w = 0; w < starts.length; w += concurrency) {
+        await Promise.all(
+          starts.slice(w, w + concurrency).map(async (start) => {
+            const vecs = await embedder.embedMany(
+              texts.slice(start, start + batch),
+              { batchSize: batch },
+            )
+            vecs.forEach((v, j) => {
+              out[start + j] = v
+            })
+            done += vecs.length
+            opts.onInfo?.(`embedded ${done}/${texts.length}`)
+          }),
         )
-        opts.onInfo?.(`embedded ${out.length}/${texts.length}`)
       }
     } catch (e) {
       if (

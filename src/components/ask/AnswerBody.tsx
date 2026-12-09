@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { CodeBlock } from '@/components/doc/CodeBlock'
 import { parseAnswer, type Block, type Inline } from '@/lib/ask/markdown'
+import { contentKeys } from '@/lib/keys'
 import { isLinkable } from '@/lib/ask/sources'
 import type { AskSource } from '@/lib/ask/types'
 
@@ -18,11 +19,12 @@ interface Props {
  */
 export function AnswerBody({ text, sources, onNavigate }: Props) {
   const blocks = parseAnswer(text, sources.length)
+  const keys = contentKeys(blocks, (b) => JSON.stringify(b))
   return (
     <div data-ask-answer="" className="flex min-w-0 flex-col gap-3">
       {blocks.map((b, i) => (
         <BlockView
-          key={i}
+          key={keys[i]}
           block={b}
           sources={sources}
           onNavigate={onNavigate}
@@ -56,6 +58,10 @@ function BlockView({
       return <CodeBlock code={block.text} lang={block.lang || undefined} bare />
     case 'list': {
       const Tag = block.ordered ? 'ol' : 'ul'
+      const itemKeys = contentKeys(block.items, (x) => JSON.stringify(x))
+      const innerKeys = block.items.map((item) =>
+        contentKeys(item, (x) => JSON.stringify(x)),
+      )
       return (
         <Tag
           className={[
@@ -64,9 +70,9 @@ function BlockView({
           ].join(' ')}
         >
           {block.items.map((item, i) => (
-            <li key={i} data-block="" className="pl-1">
+            <li key={itemKeys[i]} data-block="" className="pl-1">
               {item.map((b, j) => (
-                <Fragment key={j}>
+                <Fragment key={innerKeys[i]![j]}>
                   {b.kind === 'p' ? (
                     <Inlines
                       items={b.children}
@@ -87,7 +93,12 @@ function BlockView({
         </Tag>
       )
     }
-    case 'table':
+    case 'table': {
+      const headKeys = contentKeys(block.head, (c) => JSON.stringify(c))
+      const rowKeys = contentKeys(block.rows, (r) => JSON.stringify(r))
+      const cellKeys = block.rows.map((r) =>
+        contentKeys(r, (c) => JSON.stringify(c)),
+      )
       return (
         <div
           className="bg-surface-sunken max-w-full overflow-x-auto rounded-md"
@@ -98,7 +109,7 @@ function BlockView({
               <tr>
                 {block.head.map((c, i) => (
                   <th
-                    key={i}
+                    key={headKeys[i]}
                     scope="col"
                     className="text-label text-ink px-3 py-2 align-top"
                   >
@@ -113,9 +124,12 @@ function BlockView({
             </thead>
             <tbody>
               {block.rows.map((r, i) => (
-                <tr key={i} data-block="">
+                <tr key={rowKeys[i]} data-block="">
                   {r.map((c, j) => (
-                    <td key={j} className="text-ink-muted px-3 py-2 align-top">
+                    <td
+                      key={cellKeys[i]![j]}
+                      className="text-ink-muted px-3 py-2 align-top"
+                    >
                       <Inlines
                         items={c}
                         sources={sources}
@@ -129,12 +143,14 @@ function BlockView({
           </table>
         </div>
       )
-    case 'quote':
+    }
+    case 'quote': {
+      const keys = contentKeys(block.children, (b) => JSON.stringify(b))
       return (
         <div className="bg-surface-sunken text-ink-muted flex flex-col gap-2 rounded-md px-4 py-2">
           {block.children.map((b, i) => (
             <BlockView
-              key={i}
+              key={keys[i]}
               block={b}
               sources={sources}
               onNavigate={onNavigate}
@@ -142,6 +158,7 @@ function BlockView({
           ))}
         </div>
       )
+    }
   }
 }
 
@@ -154,14 +171,16 @@ function Inlines({
   sources: readonly AskSource[]
   onNavigate: () => void
 }) {
+  const keys = contentKeys(items, (it) => JSON.stringify(it))
   return items.map((it, i) => {
+    const key = keys[i]
     switch (it.kind) {
       case 'text':
-        return <Fragment key={i}>{it.text}</Fragment>
+        return <Fragment key={key}>{it.text}</Fragment>
       case 'code':
         return (
           <code
-            key={i}
+            key={key}
             className={[
               'text-code bg-surface-sunken rounded-sm px-1.5 py-0.5',
               // Solo un token largo y sin espacios puede partirse (DESIGN.md, "Wrapping").
@@ -175,7 +194,7 @@ function Inlines({
         )
       case 'strong':
         return (
-          <strong key={i} className="font-semibold">
+          <strong key={key} className="font-semibold">
             <Inlines
               items={it.children}
               sources={sources}
@@ -185,7 +204,7 @@ function Inlines({
         )
       case 'em':
         return (
-          <em key={i}>
+          <em key={key}>
             <Inlines
               items={it.children}
               sources={sources}
@@ -194,11 +213,11 @@ function Inlines({
           </em>
         )
       case 'br':
-        return <br key={i} />
+        return <br key={key} />
       case 'cite':
         return (
           <Cite
-            key={i}
+            key={key}
             source={sources[it.n - 1]}
             n={it.n}
             onNavigate={onNavigate}
