@@ -2,7 +2,7 @@
 title: Vehículos duplicados en los packs, qué pesa y cómo se limpia
 summary: 'Reporte de duplicados de los cinco packs de vehículos: 13 modelos entre packs, 186 archivos vehiclelayouts con 82 contenidos distintos y 73 archivos de basura. Incluye el dry-run del optimizer por pack y cómo aplicar la limpieza con journal reversible.'
 tags: [herramientas, vehiculos]
-related: [astra-vehicles, astra-vehicles-install]
+related: [astra-vehicles-install]
 since: 0.23.0
 ---
 
@@ -90,4 +90,4 @@ La basura de `data/` y `stream/` tampoco se borra sola: el reporte la lista con 
 
 ## Dónde vive cada parte
 
-Todo corre desde `tools/astra-lint` en el repo del servidor: `src/vehicles-dupes.ts` con su CLI `src/vehicles-dupes-cli.ts`, `src/vehicles-optimize.ts` con `src/vehicles-optimize-cli.ts`, y la infraestructura compartida en `src/vehicles-fs.ts` (índice de packs, hashing por streaming) y `src/vehicles-journal.ts` (journal y undo). El checker que valida modelos, handling y tamaños en CI sigue siendo [astra-vehicles](/docs/astra-vehicles). Para instalar descargas nuevas sin reintroducir duplicados, ver [astra-vehicles-install](/docs/astra-vehicles-install).
+Todo corre desde `tools/astra-lint` en el repo del servidor: `src/vehicles-dupes.ts` con su CLI `src/vehicles-dupes-cli.ts`, `src/vehicles-optimize.ts` con `src/vehicles-optimize-cli.ts`, y la infraestructura compartida en `src/vehicles-fs.ts` (índice de packs, hashing por streaming) y `src/vehicles-journal.ts` (journal y undo). El checker que valida modelos, handling y tamaños en CI sigue siendo `astra-vehicles`. Para instalar descargas nuevas sin reintroducir duplicados, ver [astra-vehicles-install](/docs/astra-vehicles-install).

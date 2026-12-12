@@ -2,7 +2,7 @@
 title: astra-audio
 summary: Auditoría y staging del resource Sonidos. Detecta refs muertas y duplicadas del manifest, compara cada .awc contra vanilla y descarta los idénticos antes de publicar.
 tags: [tools, audio]
-related: [astra-vehicles]
+related: []
 since: 0.1.0
 ---
 

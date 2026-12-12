@@ -2,7 +2,7 @@
 title: astra-artifacts, updates de FXServer y txAdmin juzgadas contra este server
 summary: Chequea si hay builds nuevas de FXServer y txAdmin, lista qué cambió entre la versión instalada y la candidata y clasifica cada cambio contra los natives, convars y manifests que este server usa. Veredicto safe, review o blocked antes de aplicar nada.
 tags: [herramientas, servidor]
-related: [astra-boot, astra-lint]
+related: [astra-boot]
 since: 0.1.0
 ---
 

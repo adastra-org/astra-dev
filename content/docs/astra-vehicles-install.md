@@ -2,7 +2,7 @@
 title: astra-vehicles-install, instalador de autos descargados
 summary: Normaliza una descarga de vehículo (carpeta o .zip, con wrapper o plana, con su propio fxmanifest) hacia data/<modelo>/ y stream/<modelo>/ de un pack activo. Dry-run por defecto, rehúsa colisiones de modelo, handling, txd y assets salvo --force, y descarta basura y layouts ya compartidos.
 tags: [herramientas, vehiculos]
-related: [astra-vehicles, vehiculos-duplicados]
+related: [vehiculos-duplicados]
 since: 0.23.0
 ---
 
@@ -51,4 +51,4 @@ Por defecto el dry-run no escribe nada y sale con código 2 si el plan está blo
 
 ## Dónde vive cada parte
 
-Corre desde `tools/astra-lint` en el repo del servidor: la lógica en `src/vehicles-install.ts` (incluye un lector de zip mínimo sin dependencias), la CLI en `src/vehicles-install-cli.ts`, y el journal compartido con el optimizer en `src/vehicles-journal.ts`. El índice de packs activos y el parseo de metas se reutilizan de [astra-vehicles](/docs/astra-vehicles) vía `src/vehicles-fs.ts`. Los tests usan fixtures sintéticos mínimos (una carpeta wrapper, un zip stored armado en el test y un pack con un `_shared` previo), nunca archivos reales de los packs.
+Corre desde `tools/astra-lint` en el repo del servidor: la lógica en `src/vehicles-install.ts` (incluye un lector de zip mínimo sin dependencias), la CLI en `src/vehicles-install-cli.ts`, y el journal compartido con el optimizer en `src/vehicles-journal.ts`. El índice de packs activos y el parseo de metas se reutilizan de `astra-vehicles` vía `src/vehicles-fs.ts`. Los tests usan fixtures sintéticos mínimos (una carpeta wrapper, un zip stored armado en el test y un pack con un `_shared` previo), nunca archivos reales de los packs.
