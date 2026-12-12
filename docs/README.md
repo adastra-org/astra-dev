@@ -48,6 +48,8 @@ La documentación oficial de FiveM y sus natives:
 | [AstraParser](https://github.com/adastra-org/astraparser) | Parseo de vehículos; luego mapeos, texturas |
 | [Alchemist](https://docs.fivem.net/docs/alchemist/)       | Conversión GEN8 a GEN9 (Rockstar)           |
 
+Herramientas del arranque del servidor (`tools/` del repo astra, lote 2026-12-11): [astra-boot](../content/docs/astra-boot.md) (tiempo de boot por resource y MCP Code Mode), [astra-sim](../content/docs/astra-sim.md) (carga simulada de cada resource, sin server), [astra-cfg](../content/docs/astra-cfg.md) (auditor de config para producción), [astra-audio](../content/docs/astra-audio.md) (wavepacks: diff contra vanilla y manifest limpio), [astra-artifacts](../content/docs/astra-artifacts.md) (updater de FXServer y txAdmin con análisis de riesgo), [instalador de vehículos](../content/docs/astra-vehicles-install.md) y [duplicados de vehículos](../content/docs/vehiculos-duplicados.md).
+
 ## Prioridades
 
 1. MyChecklist + GitHub Projects para organización (como en WePanel).
