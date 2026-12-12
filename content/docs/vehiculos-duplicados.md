@@ -1,6 +1,6 @@
 ---
 title: Vehículos duplicados en los packs, qué pesa y cómo se limpia
-summary: Reporte de duplicados de los cinco packs de vehículos: 13 modelos entre packs, 186 archivos vehiclelayouts con 82 contenidos distintos y 73 archivos de basura. Incluye el dry-run del optimizer por pack y cómo aplicar la limpieza con journal reversible.
+summary: 'Reporte de duplicados de los cinco packs de vehículos: 13 modelos entre packs, 186 archivos vehiclelayouts con 82 contenidos distintos y 73 archivos de basura. Incluye el dry-run del optimizer por pack y cómo aplicar la limpieza con journal reversible.'
 tags: [herramientas, vehiculos]
 related: [astra-vehicles, astra-vehicles-install]
 since: 0.23.0
