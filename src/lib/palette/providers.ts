@@ -64,6 +64,7 @@ const NAV_KEYWORDS: Record<string, string[]> = {
   '/': ['portada', 'home'],
   '/docs': ['docs', 'documentos', 'manuales', 'fivem'],
   '/natives': ['natives', 'funciones', 'api', 'referencia'],
+  '/vehiculos': ['autos', 'coches', 'spawn', 'handling', 'modelos', 'car'],
   '/tools': ['herramientas', 'utilidades'],
   '/roadmap': ['hoja de ruta', 'plan', 'estado'],
 }
