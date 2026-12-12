@@ -2,7 +2,7 @@
 title: astra-tx, el MCP local para controlar el FXServer
 summary: 'MCP por Code Mode que opera el FXServer local de desarrollo: estado, consola en vivo con espera por patrón, resources, jugadores y cfg, con backend managed o bridge astra_mcp según cómo corra el server.'
 tags: [herramientas, servidor]
-related: [astra-boot, astra-lint]
+related: [astra-boot]
 since: 0.2.0
 ---
 
