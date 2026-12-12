@@ -32,6 +32,9 @@ const es = {
   'nav.tools.desc': 'Utilidades internas del equipo.',
   'nav.roadmap': 'Roadmap',
   'nav.roadmap.desc': 'Estado del proyecto: tareas, issues y evolución.',
+  'nav.vehiculos': 'Vehículos',
+  'nav.vehiculos.desc':
+    'Todos los vehículos del server: modelo, nombre real, handling y comando de spawn.',
 
   'crumbs.label': 'Migas de pan',
   'crumbs.up': 'Subir a {label}',
@@ -195,6 +198,40 @@ const es = {
     ' Las notas de Astra son del equipo y van aparte del original.',
   'natives.sourceFile': 'Archivo original en GitHub',
 
+  'vehicles.eyebrow': 'Vehículos',
+  'vehicles.title': 'Vehículos',
+  'vehicles.lead':
+    '{total} modelos únicos activos en el server, con su nombre real, handling ID y el comando para spawnearlos. Util para staff nuevo: buscá, copiá el comando y pegalo en el chat.',
+  'vehicles.filterLabel': 'Buscar un vehículo',
+  'vehicles.filterPlaceholder':
+    'Buscá por nombre real, modelo, marca o handling…',
+  'vehicles.typeLabel': 'Tipo',
+  'vehicles.allTypes': 'Todos los tipos',
+  'vehicles.resourceLabel': 'Resource',
+  'vehicles.allResources': 'Todos los resources',
+  'vehicles.loading': 'Cargando vehículos…',
+  'vehicles.loadError':
+    'No se pudieron cargar los vehículos (data/vehicles.json).',
+  'vehicles.empty': 'Sin resultados para «{query}».',
+  'vehicles.showing': 'Mostrando {n} de {total}',
+  'vehicles.spawnNote':
+    'El spawn es /car <modelo>, solo staff (ACE astra.debug y opt-in de admin). El menú admin solo lista el catálogo vanilla; los addon se spawnean con este comando. Si el modelo no existe, el server te avisa y no spawnea nada.',
+  'vehicles.copy': 'Copiar',
+  'vehicles.copied': 'Copiado',
+  'vehicles.model': 'Modelo',
+  'vehicles.handling': 'Handling',
+  'vehicles.spawn': 'Spawn',
+  'vehicles.type.car': 'Autos',
+  'vehicles.type.bike': 'Motos',
+  'vehicles.type.plane': 'Aviones',
+  'vehicles.type.boat': 'Barcos',
+  'vehicles.type.heli': 'Helicópteros',
+  'vehicles.type.train': 'Trenes',
+  'vehicles.type.trailer': 'Trailers',
+  'vehicles.type.quad': 'Quads',
+  'vehicles.type.amphibious': 'Anfibios',
+  'vehicles.type.other': 'Otros',
+
   'tools.title': 'Herramientas',
   'tools.lead':
     'Utilidades del equipo: mapeo, vehículos y conversión de assets.',
@@ -212,7 +249,6 @@ print(("%.2f"):format(math.pi))
 `,
   'tools.soon.title': 'Próximamente',
   'tools.soon.mapping': 'Mapeo',
-  'tools.soon.vehicles': 'Vehículos',
   'tools.soon.assets': 'Conversión de assets',
 
   'roadmap.title': 'Roadmap',
@@ -731,6 +767,9 @@ const en: Record<MessageKey, string> = {
   'nav.tools.desc': 'Internal team utilities.',
   'nav.roadmap': 'Roadmap',
   'nav.roadmap.desc': 'Project status: tasks, issues and evolution.',
+  'nav.vehiculos': 'Vehicles',
+  'nav.vehiculos.desc':
+    'Every vehicle on the server: model, real name, handling and spawn command.',
 
   'crumbs.label': 'Breadcrumbs',
   'crumbs.up': 'Up to {label}',
@@ -891,6 +930,39 @@ const en: Record<MessageKey, string> = {
     ' Astra notes are written by the team and kept apart from the original.',
   'natives.sourceFile': 'Original file on GitHub',
 
+  'vehicles.eyebrow': 'Vehicles',
+  'vehicles.title': 'Vehicles',
+  'vehicles.lead':
+    '{total} unique active models on the server, with their real name, handling ID and the command to spawn them. Handy for new staff: search, copy the command and paste it in chat.',
+  'vehicles.filterLabel': 'Search a vehicle',
+  'vehicles.filterPlaceholder':
+    'Search by real name, model, brand or handling…',
+  'vehicles.typeLabel': 'Type',
+  'vehicles.allTypes': 'All types',
+  'vehicles.resourceLabel': 'Resource',
+  'vehicles.allResources': 'All resources',
+  'vehicles.loading': 'Loading vehicles…',
+  'vehicles.loadError': 'Could not load vehicles (data/vehicles.json).',
+  'vehicles.empty': 'No results for "{query}".',
+  'vehicles.showing': 'Showing {n} of {total}',
+  'vehicles.spawnNote':
+    'Spawning is /car <model>, staff only (ACE astra.debug plus admin opt-in). The admin menu only lists the vanilla catalogue; addons are spawned with this command. If the model does not exist, the server warns you and spawns nothing.',
+  'vehicles.copy': 'Copy',
+  'vehicles.copied': 'Copied',
+  'vehicles.model': 'Model',
+  'vehicles.handling': 'Handling',
+  'vehicles.spawn': 'Spawn',
+  'vehicles.type.car': 'Cars',
+  'vehicles.type.bike': 'Motorcycles',
+  'vehicles.type.plane': 'Planes',
+  'vehicles.type.boat': 'Boats',
+  'vehicles.type.heli': 'Helicopters',
+  'vehicles.type.train': 'Trains',
+  'vehicles.type.trailer': 'Trailers',
+  'vehicles.type.quad': 'Quads',
+  'vehicles.type.amphibious': 'Amphibious',
+  'vehicles.type.other': 'Other',
+
   'tools.title': 'Tools',
   'tools.lead': 'Team utilities: mapping, vehicles and asset conversion.',
   'tools.sandbox.title': 'Lua sandbox',
@@ -907,7 +979,6 @@ print(("%.2f"):format(math.pi))
 `,
   'tools.soon.title': 'Coming soon',
   'tools.soon.mapping': 'Mapping',
-  'tools.soon.vehicles': 'Vehicles',
   'tools.soon.assets': 'Asset conversion',
 
   'roadmap.title': 'Roadmap',
