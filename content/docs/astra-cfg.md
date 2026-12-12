@@ -2,7 +2,7 @@
 title: astra-cfg, el auditor de configuración del servidor
 summary: Sigue la cadena de exec desde server.cfg, resuelve qué resources arranca y reporta secretos inline, ensures a resources inexistentes o duplicados, payload upfront enorme, convars de debug y claves deprecadas en Enhanced.
 tags: [herramientas, cfg]
-related: [astra-lint, astra-vehicles]
+related: []
 since: 0.23.0
 ---
 

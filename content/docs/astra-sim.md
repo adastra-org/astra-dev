@@ -2,7 +2,7 @@
 title: astra-sim, el simulador de arranque del servidor
 summary: Corre los resources arrancados en una VM Lua 5.4 (wasmoon) con un shim de FiveM, sin FXServer, y reporta cuales rompen al boot, cuales son test-only, cuanto tardan en cargar, que SQL y HTTP hacen al arrancar y cuanto payload le mandan al cliente. Mergea los hallazgos de astra-lint por resource.
 tags: [herramientas, lua]
-related: [astra-lint, astra-vehicles]
+related: []
 since: 0.23.0
 ---
 
@@ -27,7 +27,7 @@ El reporte queda en `reports/sim-<fecha>.md` (resumen: top de costo de boot, HTT
 - Exports provistos, llamados y faltantes (contra el registro de proveedores de la corrida; `oxmysql` y `ox_lib:hasLoaded` son casos especiales del shim).
 - SQL al cargar y durante el scheduler (solo se registra, devuelve vacio), HTTP al cargar (solo se registra: no hay red), escrituras intentadas con `SaveResourceFile`.
 - Payload al cliente en bytes: `client_scripts` + `files` + `data_file` + `ui_page` del manifest resueltos contra el arbol real.
-- Hallazgos de [astra-lint](/docs/astra-lint) mergeados por resource (conteos por severidad y reglas top; se llama a su CLI sin baseline para traer el total, no solo lo nuevo).
+- Hallazgos de `astra-lint` mergeados por resource (conteos por severidad y reglas top; se llama a su CLI sin baseline para traer el total, no solo lo nuevo).
 - Natives y globals desconocidas que el shim no cubre, archivos cifrados FXAP y scripts no-Lua salteados.
 
 ## Clasificacion

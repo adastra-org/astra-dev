@@ -2,7 +2,7 @@
 title: astra-boot, la medición de boot del servidor por resource
 summary: Spawnea FXServer directo, timestampa cada línea de consola y atribuye a cada resource su tiempo de arranque. Guarda cada corrida en runs/ y la compara con la anterior. Incluye historial svBoot de txAdmin y el join del cliente desde el CitizenFX_log.
 tags: [herramientas, servidor]
-related: [astra-lint]
+related: []
 since: 0.1.0
 ---
 
