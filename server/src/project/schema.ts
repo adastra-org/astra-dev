@@ -2,11 +2,12 @@
 // and the complexity series as sub-fields. Access is checked once, in `project`; the sub-fields
 // then load independently, so one failing source does not blank the page.
 import type SchemaBuilder from '@pothos/core'
+import { policyFor } from '../policy.ts'
 import { GraphQLError } from 'graphql'
 import type { AppDeps } from '../context.ts'
 import { AppError } from '../errors.ts'
 import type { GqlContext } from '../graphql.ts'
-import type { ProjectService } from './service.ts'
+import type { IssueRef, ProjectService } from './service.ts'
 import type {
   BurnPoint,
   Checklist,
@@ -230,8 +231,23 @@ export function addProjectSchema(builder: Builder, deps: AppDeps) {
     }),
   })
 
+  const IssueRefRef = builder.objectRef<IssueRef>('IssueRef').implement({
+    fields: (t) => ({
+      number: t.exposeInt('number'),
+      title: t.exposeString('title'),
+      state: t.exposeString('state'),
+    }),
+  })
+
   const ProjectRef = builder.objectRef<ProjectService>('Project').implement({
     fields: (t) => ({
+      /** Issues for the `@` picker in /ask. Pull requests are left out. */
+      issues: t.field({
+        type: [IssueRefRef],
+        args: { query: t.arg.string({ required: true }), limit: t.arg.int() },
+        resolve: (p, args) =>
+          guard(() => p.searchIssues(args.query.slice(0, 80), args.limit ?? 8)),
+      }),
       checklist: t.field({
         type: ChecklistRef,
         resolve: (p) => guard(() => p.checklist()),
@@ -265,7 +281,8 @@ export function addProjectSchema(builder: Builder, deps: AppDeps) {
       resolve: async (_root, _args, ctx) =>
         guard(async () => {
           const svc = need()
-          svc.authorize(await deps.viewers.resolve(ctx.request))
+          const viewer = await deps.viewers.resolve(ctx.request)
+          svc.authorize(viewer, policyFor(viewer, deps.config))
           return svc
         }),
     }),

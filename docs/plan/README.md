@@ -64,6 +64,7 @@ Es código no confiable del usuario: revisión de seguridad antes de merge. Deta
 - [x] Ejecución aislada con límites de tiempo, memoria, instrucciones y salida; sin red ni filesystem.
 - [x] Salida: stdout, errores con línea, tiempo de ejecución, límites alcanzados y crashes.
 - [x] Lint y format del snippet (Lua): luaparse con reglas propias y StyLua `CfxLua`.
+- [x] Página `/tools` con el playground de Lua (editor, Ejecutar, Revisar, Formatear) y la lista de herramientas que vienen (mapeo, vehículos, conversión de assets). v0.10.1.
 - [~] Botón "Ejecutar" en bloques de código marcados en el Markdown (```lua run): implementado con Revisar, Formatear y panel de salida; revisión de seguridad de código hecha ([sandbox/README.md](../sandbox/README.md#revisión-de-seguridad-2026-11-12)), **falta que la repita una persona y la pasada en navegador real** antes de merge.
 
 ## M5 — Proyecto: checklist y evolución (0.6.0)

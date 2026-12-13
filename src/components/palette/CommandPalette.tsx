@@ -1,6 +1,7 @@
 import {
   BookOpen,
   Braces,
+  Car,
   CornerDownLeft,
   FileText,
   Hash,
@@ -38,6 +39,7 @@ const ICONS: Record<PaletteIcon, LucideIcon> = {
   docs: BookOpen,
   tools: Wrench,
   roadmap: Milestone,
+  vehiculos: Car,
   doc: FileText,
   natives: Braces,
   heading: Hash,
