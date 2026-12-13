@@ -7,6 +7,12 @@ export interface Crumb {
   to: string
 }
 
+/** Páginas con ruta propia que no están en la navegación (se llega por URL o por el palette). */
+const HIDDEN_PAGES: readonly { to: string; label: MessageKey }[] = [
+  { to: '/ask', label: 'ask.page.title' },
+  { to: '/dashboard', label: 'ai.title' },
+]
+
 /** Traductor de claves del diccionario; por defecto español (para probar sin React). */
 export type Tr = (key: MessageKey) => string
 const es: Tr = (key) => t('es', key)
@@ -32,6 +38,19 @@ export function crumbsFor(
   if (!home) return []
   const crumbs: Crumb[] = [{ label: tr(home.label), to: home.to }]
   if (pathname === '/') return crumbs
+
+  const hidden = HIDDEN_PAGES.find(
+    (p) => pathname === p.to || pathname === `${p.to}/`,
+  )
+  if (hidden) return [...crumbs, { label: tr(hidden.label), to: hidden.to }]
+
+  // Charla compartida (`/ask/s/<token>`): el token no va en la etiqueta.
+  if (/^\/ask\/s\/[^/]+\/?$/.test(pathname))
+    return [
+      ...crumbs,
+      { label: tr('ask.page.title'), to: '/ask' },
+      { label: tr('share.view.title'), to: pathname },
+    ]
 
   const section = sections.find(
     (n) => pathname === n.to || pathname.startsWith(`${n.to}/`),

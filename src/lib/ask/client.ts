@@ -1,6 +1,9 @@
 // Cliente de `POST /chat`. nginx quita el prefijo `/api`: el navegador llama `/api/chat` y el
 // server recibe `/chat`. En desarrollo, Vite hace el mismo trabajo con un proxy (vite.config.ts),
 // así la cookie de sesión y el `Origin` son los del propio sitio.
+import { readStoredLang, type UiLang } from '@/lib/i18n'
+import type { MentionBody } from './mentions'
+import type { StyleBody } from './prefs'
 import { SseParser } from './sse'
 import { AskError, type AskEvent, type HistoryTurn } from './types'
 
@@ -12,6 +15,16 @@ export const API_BASE: string =
 export interface StreamOptions {
   question: string
   history: HistoryTurn[]
+  /** Memorias activas del usuario (solo texto). Se omite el campo si no hay. */
+  memories?: string[]
+  /** Lo que el usuario adjuntó con `@` (ver `mentions.ts`). Se omite el campo si no hay. */
+  mentions?: MentionBody[]
+  /** Tono y largo elegidos en el onboarding (enums). Se omite si todo es por defecto. */
+  style?: StyleBody
+  /** Slugs de las fuentes de la respuesta anterior: el server las usa si la pregunta sigue la charla. */
+  sources?: string[]
+  /** Idioma de la interfaz; por defecto el guardado. */
+  lang?: UiLang
   signal?: AbortSignal
   onEvent: (e: AskEvent) => void
   fetch?: typeof fetch
@@ -58,7 +71,17 @@ export async function streamChat(opts: StreamOptions): Promise<void> {
         'content-type': 'application/json',
         accept: 'text/event-stream',
       },
-      body: JSON.stringify({ question: opts.question, history: opts.history }),
+      body: JSON.stringify({
+        question: opts.question,
+        history: opts.history,
+        ...(opts.memories?.length ? { memories: opts.memories } : {}),
+        ...(opts.mentions?.length ? { mentions: opts.mentions } : {}),
+        ...(opts.style && Object.keys(opts.style).length
+          ? { style: opts.style }
+          : {}),
+        ...(opts.sources?.length ? { sources: opts.sources } : {}),
+        lang: opts.lang ?? readStoredLang(),
+      }),
       ...(opts.signal ? { signal: opts.signal } : {}),
     })
   } catch (e) {

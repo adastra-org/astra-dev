@@ -16,6 +16,10 @@ print("hola", 1 + 1)
 
 El sandbox **no es FiveM**: no hay natives, ni `CreateThread`, ni `SetEntityCoords`. Sirve para Lua puro (tablas, strings, math, corrutinas). Un ejemplo que llame a una native falla con "attempt to call a nil value" y eso es lo esperado.
 
+## Playground en `/tools`
+
+`/tools` usa el mismo `CodeBlock` con `runnable` y `editable`: un textarea con un ejemplo de partida, más Ejecutar, Revisar y Formatear. No guarda nada ni lo comparte; el código vive en el estado de la página.
+
 ## Runtime
 
 | Decisión    | Qué se eligió                                                | Por qué                                                                                   |

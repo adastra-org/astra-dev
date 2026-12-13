@@ -2,6 +2,8 @@
 import { EmbedderClient } from '@wefaber/embed'
 import { createApp } from '../src/app.ts'
 import { AnswerCache } from '../src/chat/cache.ts'
+import type { FollowUpDecider } from '../src/decision/followup.ts'
+import type { ContextGate } from '../src/decision/gate.ts'
 import { ChatService } from '../src/chat/service.ts'
 import { loadConfig, type Config, type Role } from '../src/config.ts'
 import type { AppDeps } from '../src/context.ts'
@@ -14,6 +16,9 @@ import { RateLimiter, TokenBudget } from '../src/limits.ts'
 import { FakeLlmProvider } from '../src/llm/fake.ts'
 import type { LlmProvider } from '../src/llm/provider.ts'
 import { createLogger, silentLogger, type Logger } from '../src/log.ts'
+import { ShareService } from '../src/share/service.ts'
+import type { ShareStore } from '../src/share/store.ts'
+import { UsageStore, type UsageSink } from '../src/usage/store.ts'
 import { DevStubViewerPort, type ViewerPort } from '../src/viewer.ts'
 
 export const doc = (
@@ -150,6 +155,12 @@ export async function harness(
     logger?: Logger
     embedder?: EmbedderClient | null
     cache?: AnswerCache
+    decider?: FollowUpDecider
+    gate?: ContextGate
+    usage?: UsageSink
+    /** A share store (`new ShareStore(':memory:')`). Omitted = the feature is off. */
+    share?: ShareStore
+    now?: () => number
   } = {},
 ): Promise<Harness> {
   const config = testConfig(opts.env)
@@ -176,6 +187,9 @@ export async function harness(
             config.limits.dailyTokensGlobal,
           ),
           settings: config.chat,
+          contextWindow: config.llm.contextWindow,
+          decider: opts.decider,
+          gate: opts.gate,
           cache:
             opts.cache ??
             new AnswerCache({
@@ -184,6 +198,18 @@ export async function harness(
             }),
         })
       : null,
+    usage: opts.usage ?? null,
+    usageReader: opts.usage instanceof UsageStore ? opts.usage : null,
+    share: opts.share
+      ? new ShareService({
+          store: opts.share,
+          retriever,
+          config,
+          logger: opts.logger ?? logger,
+          ...(opts.now ? { now: opts.now } : {}),
+        })
+      : null,
+    ...(opts.now ? { now: opts.now } : {}),
     limiters: {
       chatViewer: new RateLimiter(config.limits.chatViewerPerMin),
       chatIp: new RateLimiter(config.limits.chatIpPerMin),
@@ -216,8 +242,14 @@ export async function harness(
   }
 }
 
-/** Parses an SSE body into `[event, data]` pairs. */
-export function parseSse(body: string): { event: string; data: any }[] {
+/**
+ * Parses an SSE body into `[event, data]` pairs. `step` events (what the pipeline did) are left out
+ * unless asked for, so tests about the answer keep their exact event sequences.
+ */
+export function parseSse(
+  body: string,
+  opts: { steps?: boolean } = {},
+): { event: string; data: any }[] {
   return body
     .split('\n\n')
     .filter(Boolean)
@@ -229,4 +261,5 @@ export function parseSse(body: string): { event: string; data: any }[] {
       )
       return { event, data }
     })
+    .filter((e) => opts.steps || e.event !== 'step')
 }

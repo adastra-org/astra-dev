@@ -2,7 +2,13 @@
 // diccionario (`lib/i18n.ts`) por clave: el idioma lo decide quien renderiza.
 import type { MessageKey } from '@/lib/i18n'
 
-export type NavIcon = 'home' | 'docs' | 'natives' | 'tools' | 'roadmap'
+export type NavIcon =
+  | 'home'
+  | 'docs'
+  | 'natives'
+  | 'vehiculos'
+  | 'tools'
+  | 'roadmap'
 
 export interface NavItem {
   to: string
@@ -33,6 +39,12 @@ export const NAV: readonly NavItem[] = [
     label: 'nav.natives',
     description: 'nav.natives.desc',
     icon: 'natives',
+  },
+  {
+    to: '/vehiculos',
+    label: 'nav.vehiculos',
+    description: 'nav.vehiculos.desc',
+    icon: 'vehiculos',
   },
   {
     to: '/tools',

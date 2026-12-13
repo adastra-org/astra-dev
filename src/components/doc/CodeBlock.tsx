@@ -22,6 +22,8 @@ interface Props {
   html?: string
   /** `lua run` en el Markdown: muestra Ejecutar, Revisar y Formatear (M4). */
   runnable?: boolean
+  /** El código se puede editar a mano (el playground de /tools). Sin esto, solo Formatear lo cambia. */
+  editable?: boolean
   /** Sin borde propio: el bloque vive dentro de un contenedor que ya lo tiene (un borde por nivel). */
   bare?: boolean
 }
@@ -37,8 +39,19 @@ const LIMIT_KEY = {
 
 const ms = (n: number) => `${Math.round(n)} ms`
 
+// `import()` vive fuera del componente: el compilador de React no lo soporta dentro (react-hooks-js/todo).
+const loadRunner = () => import('@/lib/sandbox/run')
+const loadTools = () => import('@/lib/sandbox/tools')
+
 /** El bloque de código. `CodeBlock` no sabe ejecutar: carga el sandbox solo al pulsar. */
-export function CodeBlock({ code, lang, html, runnable, bare = false }: Props) {
+export function CodeBlock({
+  code,
+  lang,
+  html,
+  runnable,
+  editable = false,
+  bare = false,
+}: Props) {
   const { tr } = useLang()
   const [copied, setCopied] = useState(false)
   const [edited, setEdited] = useState<string | null>(null)
@@ -71,6 +84,24 @@ export function CodeBlock({ code, lang, html, runnable, bare = false }: Props) {
     }
   }
 
+  // Sin `finally`: el compilador de React no lo soporta. Cada intento devuelve su resultado y el
+  // llamador limpia el estado después, solo si el componente sigue montado.
+  const attemptRun = async (): Promise<RunResult | null> => {
+    try {
+      const { runLua } = await loadRunner()
+      if (!alive.current) return null
+      const handle = runLua(text, (_line, all) => {
+        if (alive.current) setLines([...all])
+      })
+      cancelRun.current = handle.cancel
+      const r = await handle.result
+      cancelRun.current = null
+      return r
+    } catch (e) {
+      return crashResult(e, tr)
+    }
+  }
+
   const run = async () => {
     if (running) return
     setRunning(true)
@@ -78,44 +109,40 @@ export function CodeBlock({ code, lang, html, runnable, bare = false }: Props) {
     setResult(null)
     setDiagnostics(null)
     setToolError(null)
-    try {
-      const { runLua } = await import('@/lib/sandbox/run')
-      if (!alive.current) return
-      const handle = runLua(text, (_line, all) => {
-        if (alive.current) setLines([...all])
-      })
-      cancelRun.current = handle.cancel
-      const r = await handle.result
-      cancelRun.current = null
-      if (alive.current) setResult(r)
-    } catch (e) {
-      if (alive.current)
-        setResult({
-          status: 'crash',
-          message: e instanceof Error ? e.message : tr('code.crash.load'),
-          ...(e instanceof Error ? {} : { reason: 'load' as const }),
-          ms: 0,
-          lines: [],
-        })
-    } finally {
-      if (alive.current) setRunning(false)
-    }
+    const r = await attemptRun()
+    if (!alive.current) return
+    if (r) setResult(r)
+    setRunning(false)
   }
 
   const stop = () => cancelRun.current?.()
+
+  const attemptLint = async () => {
+    try {
+      const { lint } = await loadTools()
+      return await lint(text)
+    } catch {
+      return loadFailure(tr)
+    }
+  }
 
   const review = async () => {
     if (toolBusy) return
     setToolBusy('lint')
     setToolError(null)
+    const r = await attemptLint()
+    if (!alive.current) return
+    if (r.ok) setDiagnostics(r.value)
+    else setToolError(r.message)
+    setToolBusy(null)
+  }
+
+  const attemptFormat = async () => {
     try {
-      const { lint } = await import('@/lib/sandbox/tools')
-      const r = await lint(text)
-      if (!alive.current) return
-      if (r.ok) setDiagnostics(r.value)
-      else setToolError(r.message)
-    } finally {
-      if (alive.current) setToolBusy(null)
+      const { format: formatLua } = await loadTools()
+      return await formatLua(text)
+    } catch {
+      return loadFailure(tr)
     }
   }
 
@@ -123,23 +150,17 @@ export function CodeBlock({ code, lang, html, runnable, bare = false }: Props) {
     if (toolBusy || running) return
     setToolBusy('format')
     setToolError(null)
-    try {
-      const { format: formatLua } = await import('@/lib/sandbox/tools')
-      const r = await formatLua(text)
-      if (!alive.current) return
-      if (!r.ok) {
-        setToolError(r.message)
-        return
-      }
-      if (r.value.formatted) {
-        setEdited(r.value.code)
-        setDiagnostics(null)
-      } else {
-        setDiagnostics([r.value.diagnostic])
-      }
-    } finally {
-      if (alive.current) setToolBusy(null)
+    const r = await attemptFormat()
+    if (!alive.current) return
+    if (!r.ok) {
+      setToolError(r.message)
+    } else if (r.value.formatted) {
+      setEdited(r.value.code)
+      setDiagnostics(null)
+    } else {
+      setDiagnostics([r.value.diagnostic])
     }
+    setToolBusy(null)
   }
 
   const output =
@@ -156,67 +177,30 @@ export function CodeBlock({ code, lang, html, runnable, bare = false }: Props) {
         bare ? '' : 'border-border border',
       ].join(' ')}
     >
-      <figcaption className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-1">
-        <span className="text-data text-ink-subtle uppercase">
-          {lang ?? tr('code.text')}
-        </span>
-        <div className="flex flex-wrap items-center justify-end gap-1">
-          {runnable &&
-            (running ? (
-              <ToolButton
-                icon={Square}
-                label={tr('code.stop')}
-                onClick={stop}
-              />
-            ) : (
-              <ToolButton icon={Play} label={tr('code.run')} onClick={run} />
-            ))}
-          {runnable && !running && (
-            <>
-              <ToolButton
-                icon={toolBusy === 'lint' ? LoaderCircle : ListChecks}
-                label={tr('code.lint')}
-                onClick={review}
-                busy={toolBusy === 'lint'}
-              />
-              <ToolButton
-                icon={toolBusy === 'format' ? LoaderCircle : Sparkles}
-                label={tr('code.format')}
-                onClick={format}
-                busy={toolBusy === 'format'}
-              />
-            </>
-          )}
-          <ToolButton
-            icon={copied ? Check : Copy}
-            label={copied ? tr('code.copied') : tr('code.copy')}
-            onClick={copy}
-            tone={copied ? 'success' : undefined}
-          />
-        </div>
-      </figcaption>
-      <pre className="text-code text-ink overflow-x-auto p-4" tabIndex={0}>
-        {edited === null && html !== undefined ? (
-          <code dangerouslySetInnerHTML={{ __html: html }} />
-        ) : (
-          <code>{text}</code>
-        )}
-      </pre>
+      <CodeToolbar
+        lang={lang}
+        runnable={runnable}
+        running={running}
+        toolBusy={toolBusy}
+        copied={copied}
+        onRun={run}
+        onStop={stop}
+        onReview={review}
+        onFormat={format}
+        onCopy={copy}
+      />
+      <CodeBody
+        text={text}
+        html={edited === null ? html : undefined}
+        editable={editable}
+        onEdit={setEdited}
+      />
       {output && (
-        <div
-          role="region"
-          aria-label={tr('code.output')}
-          className="border-border bg-surface border-t px-4 py-3"
-        >
-          <div role="status" aria-live="polite">
-            <Status result={output.result} running={running} />
-          </div>
-          {output.lines.length > 0 && (
-            <pre className="text-code text-ink-muted mt-2 overflow-x-auto whitespace-pre-wrap">
-              {output.lines.join('\n')}
-            </pre>
-          )}
-        </div>
+        <OutputRegion
+          result={output.result}
+          lines={output.lines}
+          running={running}
+        />
       )}
       {diagnostics !== null && <Diagnostics list={diagnostics} />}
       {toolError !== null && (
@@ -232,6 +216,157 @@ export function CodeBlock({ code, lang, html, runnable, bare = false }: Props) {
         {copied ? tr('code.copiedStatus') : ''}
       </span>
     </figure>
+  )
+}
+
+type Tr = ReturnType<typeof useLang>['tr']
+
+/** Un fallo al correr: el mensaje del error, o "no cargó el sandbox" si no es un `Error`. */
+function crashResult(e: unknown, tr: Tr): RunResult {
+  const isError = e instanceof Error
+  return {
+    status: 'crash',
+    message: isError ? e.message : tr('code.crash.load'),
+    ...(isError ? {} : { reason: 'load' as const }),
+    ms: 0,
+    lines: [],
+  }
+}
+
+const loadFailure = (tr: Tr) => ({
+  ok: false as const,
+  message: tr('code.crash.load'),
+})
+
+function CodeToolbar({
+  lang,
+  runnable,
+  running,
+  toolBusy,
+  copied,
+  onRun,
+  onStop,
+  onReview,
+  onFormat,
+  onCopy,
+}: {
+  lang?: string
+  runnable?: boolean
+  running: boolean
+  toolBusy: ToolBusy
+  copied: boolean
+  onRun: () => void
+  onStop: () => void
+  onReview: () => void
+  onFormat: () => void
+  onCopy: () => void
+}) {
+  const { tr } = useLang()
+  return (
+    <figcaption className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-1">
+      <span className="text-data text-ink-subtle uppercase">
+        {lang ?? tr('code.text')}
+      </span>
+      <div className="flex flex-wrap items-center justify-end gap-1">
+        {runnable &&
+          (running ? (
+            <ToolButton
+              icon={Square}
+              label={tr('code.stop')}
+              onClick={onStop}
+            />
+          ) : (
+            <ToolButton icon={Play} label={tr('code.run')} onClick={onRun} />
+          ))}
+        {runnable && !running && (
+          <>
+            <ToolButton
+              icon={toolBusy === 'lint' ? LoaderCircle : ListChecks}
+              label={tr('code.lint')}
+              onClick={onReview}
+              busy={toolBusy === 'lint'}
+            />
+            <ToolButton
+              icon={toolBusy === 'format' ? LoaderCircle : Sparkles}
+              label={tr('code.format')}
+              onClick={onFormat}
+              busy={toolBusy === 'format'}
+            />
+          </>
+        )}
+        <ToolButton
+          icon={copied ? Check : Copy}
+          label={copied ? tr('code.copied') : tr('code.copy')}
+          onClick={onCopy}
+          tone={copied ? 'success' : undefined}
+        />
+      </div>
+    </figcaption>
+  )
+}
+
+/** El código: textarea si se edita a mano, `<pre>` si no. `html` solo viene sin editar. */
+function CodeBody({
+  text,
+  html,
+  editable,
+  onEdit,
+}: {
+  text: string
+  html?: string
+  editable: boolean
+  onEdit: (v: string) => void
+}) {
+  const { tr } = useLang()
+  if (editable)
+    return (
+      <textarea
+        value={text}
+        onChange={(e) => onEdit(e.target.value)}
+        aria-label={tr('code.editor')}
+        spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
+        rows={Math.min(24, Math.max(8, text.split('\n').length + 1))}
+        className="text-code text-ink block w-full resize-y bg-transparent p-4 whitespace-pre outline-none"
+      />
+    )
+  return (
+    <pre className="text-code text-ink overflow-x-auto p-4" tabIndex={0}>
+      {html !== undefined ? (
+        <code dangerouslySetInnerHTML={{ __html: html }} />
+      ) : (
+        <code>{text}</code>
+      )}
+    </pre>
+  )
+}
+
+function OutputRegion({
+  result,
+  lines,
+  running,
+}: {
+  result: RunResult | null
+  lines: string[]
+  running: boolean
+}) {
+  const { tr } = useLang()
+  return (
+    <div
+      role="region"
+      aria-label={tr('code.output')}
+      className="border-border bg-surface border-t px-4 py-3"
+    >
+      <div role="status" aria-live="polite">
+        <Status result={result} running={running} />
+      </div>
+      {lines.length > 0 && (
+        <pre className="text-code text-ink-muted mt-2 overflow-x-auto whitespace-pre-wrap">
+          {lines.join('\n')}
+        </pre>
+      )}
+    </div>
   )
 }
 
@@ -359,8 +494,11 @@ function Diagnostics({ list }: { list: Diagnostic[] }) {
         </p>
       ) : (
         <ul className="text-body-sm flex flex-col gap-2">
-          {list.map((d, i) => (
-            <li key={i} className="flex items-start gap-2">
+          {list.map((d) => (
+            <li
+              key={`${d.line}:${d.column}:${d.code ?? d.message}`}
+              className="flex items-start gap-2"
+            >
               <TriangleAlert
                 className={`mt-0.5 size-4 shrink-0 ${
                   d.severity === 'error' ? 'text-warning' : 'text-ink-subtle'
