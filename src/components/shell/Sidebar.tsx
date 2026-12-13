@@ -1,6 +1,7 @@
 import {
   BookOpen,
   Braces,
+  Car,
   ChevronDown,
   House,
   Milestone,
@@ -22,6 +23,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   home: House,
   docs: BookOpen,
   natives: Braces,
+  vehiculos: Car,
   tools: Wrench,
   roadmap: Milestone,
 }

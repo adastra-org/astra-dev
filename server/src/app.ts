@@ -6,6 +6,7 @@ import { parseLang } from './chat/environment.ts'
 import { citedLog } from './chat/log.ts'
 import { parseSources } from './chat/carry.ts'
 import { parseMemories } from './chat/memories.ts'
+import { parseMentions, resolveMentions } from './chat/mentions.ts'
 import { isDefaultStyle, parseStyle, styleLabel } from './chat/style.ts'
 import { sseResponse } from './chat/sse.ts'
 import {
@@ -25,6 +26,9 @@ import { atLeast, requireChatAccess } from './viewer.ts'
 type ServerLike = { requestIP(req: Request): { address: string } | null } | null
 
 const IP_RE = /^[0-9a-fA-F:.]{3,45}$/
+
+/** Largest `/graphql` body accepted (bytes). */
+const GRAPHQL_MAX_BODY = 128 * 1024
 
 export function clientIp(
   request: Request,
@@ -103,6 +107,7 @@ async function readChatBody(
     history,
     lang,
     memories,
+    mentions,
     sources,
     style,
     tools,
@@ -113,6 +118,7 @@ async function readChatBody(
     history?: unknown
     lang?: unknown
     memories?: unknown
+    mentions?: unknown
     sources?: unknown
     style?: unknown
     tools?: unknown
@@ -128,6 +134,7 @@ async function readChatBody(
     history,
     lang: parseLang(lang),
     memories: parseMemories(memories),
+    mentions: parseMentions(mentions),
     style: parseStyle(style),
     sources: parseSources(sources),
     tools: parseTools(tools),
@@ -160,6 +167,13 @@ export function createApp(deps: AppDeps) {
       // Same rule as /chat: a browser request from another site is refused before it is executed.
       try {
         checkOrigin(request, config.allowedOrigins)
+        // The largest legitimate body is a shared chat (SHARE_MAX_BYTES plus the query). nginx cuts at
+        // 64 KiB in production; this keeps a direct hit on the port bounded too.
+        if (
+          Number(request.headers.get('content-length') ?? '0') >
+          GRAPHQL_MAX_BODY
+        )
+          throw new AppError('payload_too_large', 'Request body is too large.')
       } catch (e) {
         return jsonError(toAppError(e))
       }
@@ -206,6 +220,7 @@ export function createApp(deps: AppDeps) {
           history,
           lang,
           memories,
+          mentions,
           sources,
           style,
           tools,
@@ -222,6 +237,14 @@ export function createApp(deps: AppDeps) {
           tools,
           policy.sizeCaps ? STEPS_MAX_CHARS : STEPS_MAX_CHARS_OWNER,
         )
+        // Issues are read here, after the same staff gate as the `project` query.
+        const resolved = mentions.length
+          ? await resolveMentions(mentions, {
+              viewer,
+              policy,
+              project: deps.project ?? null,
+            })
+          : undefined
 
         const run = await deps.chat.prepare({
           requestId,
@@ -230,6 +253,7 @@ export function createApp(deps: AppDeps) {
           question,
           history,
           memories,
+          ...(resolved ? { mentions: resolved } : {}),
           style,
           sources,
           lang,
@@ -254,6 +278,7 @@ export function createApp(deps: AppDeps) {
         // Counts only: neither the code nor its output reaches a log.
         if (tools.length) log.tools = tools.length
         if (steps.length) log.rounds = steps.length
+        if (mentions.length) log.mentions = mentions.length
         // Enums only (tone/length): safe to log.
         if (!isDefaultStyle(style)) log.style = styleLabel(style)
         if (run.gate) log.gate = `${run.gate.kept}/${run.gate.total}`
