@@ -65,16 +65,18 @@ describe('proveedores públicos', () => {
     ])
   })
 
-  test('nav: los cinco destinos; "hoja de ruta" encuentra Roadmap', async () => {
+  test('nav: los seis destinos; "hoja de ruta" encuentra Roadmap', async () => {
     expect(await ids(navProvider, '')).toEqual([
       'nav:/',
       'nav:/docs',
       'nav:/natives',
+      'nav:/vehiculos',
       'nav:/tools',
       'nav:/roadmap',
     ])
     expect(await ids(navProvider, 'hoja de ruta')).toEqual(['nav:/roadmap'])
     expect(await ids(navProvider, 'herram')).toEqual(['nav:/tools'])
+    expect(await ids(navProvider, 'spawn')).toEqual(['nav:/vehiculos'])
   })
 
   test('encabezados: de la página actual, con su ancla', async () => {

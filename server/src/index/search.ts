@@ -181,6 +181,7 @@ export class Retriever {
   readonly #lookup: NativeLookup
   readonly #names: NativeNameIndex
   readonly #opts: RetrieverOptions
+  readonly #bySlug = new Map<string, IndexedChunk[]>()
   #downUntil = 0
 
   constructor(
@@ -194,6 +195,37 @@ export class Retriever {
     this.#lookup = new NativeLookup(index.chunks)
     this.#names = new NativeNameIndex(index.chunks)
     this.#opts = opts
+    for (const c of index.chunks) {
+      const list = this.#bySlug.get(c.slug)
+      if (list) list.push(c)
+      else this.#bySlug.set(c.slug, [c])
+    }
+  }
+
+  /**
+   * What the index says about a slug, for rebuilding a source from an id alone (shared chats keep
+   * `slug` and `anchor`, never a title or a path). `anchor` is kept only if some chunk of the slug
+   * has it; otherwise the source points at the top of the page. `null` = the slug is not indexed.
+   */
+  sourceRef(
+    slug: string,
+    anchor: string | null = null,
+  ): Pick<
+    IndexedChunk,
+    'kind' | 'slug' | 'title' | 'heading' | 'anchor'
+  > | null {
+    const list = this.#bySlug.get(slug)
+    const first = list?.[0]
+    if (!list || !first) return null
+    const hit = anchor ? list.find((c) => c.anchor === anchor) : undefined
+    const c = hit ?? first
+    return {
+      kind: c.kind,
+      slug: c.slug,
+      title: c.title,
+      heading: hit ? hit.heading : null,
+      anchor: hit ? hit.anchor : null,
+    }
   }
 
   get info() {
@@ -212,6 +244,23 @@ export class Retriever {
   /** Natives the query names exactly (name, Lua name, alias or hash). Needs no embedder. */
   findNatives(query: string): IndexedChunk[] {
     return this.#lookup.find(query)
+  }
+
+  /**
+   * The first `perSlug` chunks of each native slug, as hits (score 1: the user picked them). Slugs
+   * that are not natives of this index are left out; the caller compares to detect them.
+   */
+  nativeChunks(slugs: readonly string[], perSlug = 2): Hit[] {
+    const out: Hit[] = []
+    for (const slug of new Set(slugs)) {
+      let n = 0
+      for (const c of this.#index.chunks) {
+        if (c.kind !== 'native' || c.slug !== slug) continue
+        out.push(toHit(c, 1))
+        if (++n >= perSlug) break
+      }
+    }
+    return out
   }
 
   /**

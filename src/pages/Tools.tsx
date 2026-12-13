@@ -3,11 +3,7 @@ import { PageHeader } from '@/components/doc/PageHeader'
 import { useLang } from '@/lib/use-lang'
 import { useTitle } from '@/lib/title'
 
-const SOON = [
-  'tools.soon.mapping',
-  'tools.soon.vehicles',
-  'tools.soon.assets',
-] as const
+const SOON = ['tools.soon.mapping', 'tools.soon.assets'] as const
 
 export default function Tools() {
   const { tr } = useLang()
