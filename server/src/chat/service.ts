@@ -15,7 +15,13 @@ import { chatSettingsFor, type Policy } from '../policy.ts'
 import { cacheKey, type AnswerCache } from './cache.ts'
 import type { ResolvedMentions } from './mentions.ts'
 import { renderStyle, styleLabel, type ChatStyle } from './style.ts'
-import { ToolTagScanner, renderSteps, toolsPrompt, type Step } from './tools.ts'
+import {
+  ToolTagScanner,
+  hasMemoryTools,
+  renderSteps,
+  toolsPrompt,
+  type Step,
+} from './tools.ts'
 import {
   REFUSAL_ES,
   buildPrompt,
@@ -425,7 +431,9 @@ export class ChatService {
           ]
         : hits,
       ...(topic.length ? { topic } : {}),
-      ...(input.memories?.length ? { memories: input.memories } : {}),
+      ...(input.memories?.length
+        ? { memories: input.memories, numberMemories: hasMemoryTools(tools) }
+        : {}),
       ...(tools.length ? { tools: toolsPrompt(tools, roundsLeft) } : {}),
       ...(toolSteps.length ? { steps: renderSteps(toolSteps) } : {}),
       ...(mentionBlocks.length ? { mentions: mentionBlocks } : {}),
