@@ -12,6 +12,7 @@ export type Permission = 'public' | 'subscriber' | 'staff' | 'owner'
 export type PaletteIcon =
   | 'home'
   | 'docs'
+  | 'vehiculos'
   | 'tools'
   | 'roadmap'
   | 'doc'

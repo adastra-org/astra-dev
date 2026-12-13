@@ -1,9 +1,13 @@
-import { Gauge, SquarePen, TriangleAlert } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { Gauge, Share2, SquarePen, TriangleAlert } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { ContextBudget } from '@/components/ask/ContextBudget'
 import { Composer, Transcript } from '@/components/ask/Conversation'
 import { MemoriesPanel } from '@/components/ask/MemoriesPanel'
+import { OnboardingDialog } from '@/components/ask/OnboardingDialog'
+import { PersonalizePanel } from '@/components/ask/PersonalizePanel'
+import { ShareDialog } from '@/components/ask/ShareDialog'
 import { useAsk } from '@/components/ask/useAsk'
+import { useAskPrefs } from '@/components/ask/useAskPrefs'
 import { useMemories } from '@/components/ask/useMemories'
 import { PageHeader } from '@/components/doc/PageHeader'
 import {
@@ -13,6 +17,12 @@ import {
   sessionTotals,
 } from '@/lib/ask/budget'
 import { memoryTokens } from '@/lib/ask/memories'
+import {
+  fetchShareConfig,
+  SHARE_OFF,
+  shareableTurns,
+  type ShareConfig,
+} from '@/lib/ask/share'
 import { isTurnBusy, turnStatusText } from '@/lib/ask/status'
 import { askStore } from '@/lib/ask/store'
 import { useTitle } from '@/lib/title'
@@ -30,10 +40,24 @@ export default function Ask() {
   useTitle(tr('ask.page.title'))
   const { turns, draft, viewerRole, contextWindow } = useAsk()
   const memories = useMemories()
+  const { prefs } = useAskPrefs()
+  // Primera visita: el onboarding se abre solo. Después, solo con el botón del rail.
+  const [onboarding, setOnboarding] = useState(() => !prefs.done)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const endRef = useRef<HTMLDivElement>(null)
   const last = turns.at(-1)
   const busy = isTurnBusy(turns)
+  // Compartir (issue #34): el botón solo aparece si el server tiene la función encendida.
+  const [shareConfig, setShareConfig] = useState<ShareConfig>(SHARE_OFF)
+  const [sharing, setSharing] = useState(false)
+  useEffect(() => {
+    const ctl = new AbortController()
+    void fetchShareConfig({ signal: ctl.signal }).then((c) => {
+      if (!ctl.signal.aborted) setShareConfig(c)
+    })
+    return () => ctl.abort()
+  }, [])
+  const canShare = shareableTurns(turns).length > 0 && !busy
 
   // Sigue el final mientras llega texto, pero solo si la persona está cerca del final.
   const tail = `${turns.length}:${last?.text.length ?? 0}:${last?.status ?? ''}`
@@ -54,7 +78,20 @@ export default function Ask() {
   const session = sessionTotals(turns)
 
   return (
-    <div className="flex flex-col gap-8">
+    <div data-chat-accent={prefs.accent} className="flex flex-col gap-8">
+      <OnboardingDialog
+        open={onboarding}
+        onClose={() => setOnboarding(false)}
+      />
+      {shareConfig.enabled && (
+        <ShareDialog
+          open={sharing}
+          onClose={() => setSharing(false)}
+          turns={turns}
+          memories={memories.items.map((m) => m.text)}
+          config={shareConfig}
+        />
+      )}
       <PageHeader
         eyebrow={tr('ask.page.eyebrow')}
         title={tr('ask.page.title')}
@@ -67,7 +104,11 @@ export default function Ask() {
           className="flex min-w-0 flex-col gap-6"
         >
           <h2 className="sr-only">{tr('ask.conversation')}</h2>
-          <Transcript turns={turns} viewerRole={viewerRole} />
+          <Transcript
+            turns={turns}
+            viewerRole={viewerRole}
+            onQuoted={() => inputRef.current?.focus()}
+          />
           <div ref={endRef} />
           <p role="status" className="sr-only">
             {turnStatusText(last, tr)}
@@ -126,7 +167,20 @@ export default function Ask() {
               <SquarePen className="size-4" aria-hidden="true" />
               {tr('ask.newChat')}
             </button>
+            {shareConfig.enabled && (
+              <button
+                type="button"
+                disabled={!canShare}
+                onClick={() => setSharing(true)}
+                className="text-label text-ink bg-surface-raised hover:bg-surface-overlay inline-flex min-h-11 w-fit items-center gap-2 rounded-md px-3 disabled:opacity-50 md:min-h-8"
+              >
+                <Share2 className="size-4" aria-hidden="true" />
+                {tr('share.button')}
+              </button>
+            )}
           </section>
+
+          <PersonalizePanel onOpen={() => setOnboarding(true)} />
 
           <MemoriesPanel />
         </aside>

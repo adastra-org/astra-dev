@@ -181,6 +181,7 @@ export class Retriever {
   readonly #lookup: NativeLookup
   readonly #names: NativeNameIndex
   readonly #opts: RetrieverOptions
+  readonly #bySlug = new Map<string, IndexedChunk[]>()
   #downUntil = 0
 
   constructor(
@@ -194,6 +195,37 @@ export class Retriever {
     this.#lookup = new NativeLookup(index.chunks)
     this.#names = new NativeNameIndex(index.chunks)
     this.#opts = opts
+    for (const c of index.chunks) {
+      const list = this.#bySlug.get(c.slug)
+      if (list) list.push(c)
+      else this.#bySlug.set(c.slug, [c])
+    }
+  }
+
+  /**
+   * What the index says about a slug, for rebuilding a source from an id alone (shared chats keep
+   * `slug` and `anchor`, never a title or a path). `anchor` is kept only if some chunk of the slug
+   * has it; otherwise the source points at the top of the page. `null` = the slug is not indexed.
+   */
+  sourceRef(
+    slug: string,
+    anchor: string | null = null,
+  ): Pick<
+    IndexedChunk,
+    'kind' | 'slug' | 'title' | 'heading' | 'anchor'
+  > | null {
+    const list = this.#bySlug.get(slug)
+    const first = list?.[0]
+    if (!list || !first) return null
+    const hit = anchor ? list.find((c) => c.anchor === anchor) : undefined
+    const c = hit ?? first
+    return {
+      kind: c.kind,
+      slug: c.slug,
+      title: c.title,
+      heading: hit ? hit.heading : null,
+      anchor: hit ? hit.anchor : null,
+    }
   }
 
   get info() {
@@ -212,6 +244,42 @@ export class Retriever {
   /** Natives the query names exactly (name, Lua name, alias or hash). Needs no embedder. */
   findNatives(query: string): IndexedChunk[] {
     return this.#lookup.find(query)
+  }
+
+  /**
+   * The first `perSlug` chunks of each native slug, as hits (score 1: the user picked them). Slugs
+   * that are not natives of this index are left out; the caller compares to detect them.
+   */
+  nativeChunks(slugs: readonly string[], perSlug = 2): Hit[] {
+    const out: Hit[] = []
+    for (const slug of new Set(slugs)) {
+      let n = 0
+      for (const c of this.#index.chunks) {
+        if (c.kind !== 'native' || c.slug !== slug) continue
+        out.push(toHit(c, 1))
+        if (++n >= perSlug) break
+      }
+    }
+    return out
+  }
+
+  /**
+   * Title of the first chunk of each slug (unknown slugs skipped). Natives come first, then docs,
+   * each group in the order given: a native is the subject of a question, a doc is its context.
+   * A native's title is its name (`GET_ACTUAL_SCREEN_RESOLUTION`), so it names the topic.
+   */
+  titlesOf(slugs: readonly string[], max = 3): string[] {
+    const wanted = new Set(slugs)
+    const first = new Map<string, IndexedChunk>()
+    for (const c of this.#index.chunks)
+      if (wanted.has(c.slug) && !first.has(c.slug)) first.set(c.slug, c)
+    const known = slugs.filter((s) => first.has(s)).map((s) => first.get(s)!)
+    return [
+      ...known.filter((c) => c.kind === 'native'),
+      ...known.filter((c) => c.kind !== 'native'),
+    ]
+      .slice(0, max)
+      .map((c) => c.title)
   }
 
   async search(
@@ -265,6 +333,13 @@ export class Retriever {
         ? semantic
         : this.#keyword.search(query, depth, r.kind, r.slugs)
       if (fuse) ranked = this.#fuseNames(query, ranked, vector)
+      // The sources of the previous answer are the topic of a follow-up: a vague question may score
+      // none of them, and they must still be there.
+      if (r.slugs && !ranked.length)
+        ranked = this.#index.chunks
+          .filter((c) => r.slugs!.has(c.slug) && (!r.kind || c.kind === r.kind))
+          .slice(0, r.k)
+          .map((c) => toHit(c, 0))
       const pinned =
         r.kind === 'doc' || r.slugs ? [] : exact.map((c) => toHit(c, 1))
       const local = new Set<string>()
